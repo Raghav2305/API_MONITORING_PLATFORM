@@ -1,0 +1,25 @@
+# Maven
+target/
+*.class
+*.jar
+*.war
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+
+# Spring Boot
+*.log
+/logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets (never commit these)
+application-prod.yml
+application-secrets.yml
+*.env
+.env
