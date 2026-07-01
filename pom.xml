@@ -107,10 +107,14 @@
             <artifactId>spring-boot-starter-webflux</artifactId>
         </dependency>
 
+        <!-- Phase 4 — Redis caching -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
         <!--
             Dependencies added in later phases:
-            Phase 4 — spring-boot-starter-aop (circuit breaker)
-            Phase 4 — spring-boot-starter-data-redis
             Phase 5 — aws-java-sdk-ses
             Phase 6 — aws-java-sdk-s3
         -->
