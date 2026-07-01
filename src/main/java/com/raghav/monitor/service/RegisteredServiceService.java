@@ -2,6 +2,7 @@ package com.raghav.monitor.service;
 
 import com.raghav.monitor.common.ConflictException;
 import com.raghav.monitor.common.ResourceNotFoundException;
+import com.raghav.monitor.engine.HealthCheckScheduler;
 import com.raghav.monitor.service.dto.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import java.util.List;
 public class RegisteredServiceService {
 
     private final RegisteredServiceRepository serviceRepository;
+    private final HealthCheckScheduler healthCheckScheduler;
 
     public List<ServiceResponse> listAll() {
         return serviceRepository.findAll().stream()
@@ -37,12 +39,16 @@ public class RegisteredServiceService {
         entity.setBaseUrl(request.baseUrl());
         entity.setOwnerEmail(request.ownerEmail());
 
+        RegisteredService saved = serviceRepository.save(entity);
+
         if (request.monitoringConfig() != null) {
-            MonitoringConfig config = buildConfig(request.monitoringConfig(), entity);
-            entity.setMonitoringConfig(config);
+            MonitoringConfig config = buildConfig(request.monitoringConfig(), saved);
+            saved.setMonitoringConfig(config);
+            saved = serviceRepository.save(saved);
+            healthCheckScheduler.schedule(saved.getMonitoringConfig());
         }
 
-        return ServiceResponse.from(serviceRepository.save(entity));
+        return ServiceResponse.from(saved);
     }
 
     @Transactional

@@ -101,9 +101,15 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Phase 3 — WebClient -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webflux</artifactId>
+        </dependency>
+
         <!--
             Dependencies added in later phases:
-            Phase 3 — spring-boot-starter-webflux (WebClient), spring-boot-starter-aop (circuit breaker)
+            Phase 4 — spring-boot-starter-aop (circuit breaker)
             Phase 4 — spring-boot-starter-data-redis
             Phase 5 — aws-java-sdk-ses
             Phase 6 — aws-java-sdk-s3
