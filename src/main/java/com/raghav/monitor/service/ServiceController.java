@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,18 +24,21 @@ public class ServiceController {
     private final RegisteredServiceService serviceService;
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
     @Operation(summary = "List all registered services")
     public ResponseEntity<ApiResponse<List<ServiceResponse>>> listAll() {
         return ResponseEntity.ok(ApiResponse.ok(serviceService.listAll()));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
     @Operation(summary = "Get a service by ID")
     public ResponseEntity<ApiResponse<ServiceResponse>> getById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(serviceService.getById(id)));
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Register a new service (optionally include monitoring config in the body)")
     public ResponseEntity<ApiResponse<ServiceResponse>> register(@Valid @RequestBody RegisterServiceRequest request) {
         ServiceResponse response = serviceService.register(request);
@@ -42,6 +46,7 @@ public class ServiceController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Update an existing service")
     public ResponseEntity<ApiResponse<ServiceResponse>> update(
             @PathVariable Long id,
@@ -50,6 +55,7 @@ public class ServiceController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Deregister a service (soft delete — sets active = false)")
     public ResponseEntity<ApiResponse<Void>> deregister(@PathVariable Long id) {
         serviceService.deregister(id);

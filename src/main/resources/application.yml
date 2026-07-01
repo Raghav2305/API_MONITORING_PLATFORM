@@ -41,6 +41,11 @@ logging:
     com.raghav.monitor: DEBUG
     org.springframework.web: INFO
 
+app:
+  jwt:
+    secret: c2VjcmV0LWtleS1mb3ItYXBpLW1vbml0b3JpbmctcGxhdGZvcm0tY2hhbmdlLW1lLWluLXByb2Q=
+    expiration-ms: 86400000   # 24 hours
+
 # Redis — enabled in Phase 4
 # spring:
 #   data:

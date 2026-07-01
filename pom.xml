@@ -78,9 +78,31 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- Phase 2 — Security + JWT -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>0.12.6</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>0.12.6</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>0.12.6</version>
+            <scope>runtime</scope>
+        </dependency>
+
         <!--
             Dependencies added in later phases:
-            Phase 2 — spring-boot-starter-security, jjwt-api/impl/jackson
             Phase 3 — spring-boot-starter-webflux (WebClient), spring-boot-starter-aop (circuit breaker)
             Phase 4 — spring-boot-starter-data-redis
             Phase 5 — aws-java-sdk-ses
