@@ -2,6 +2,7 @@ package com.raghav.monitor.service;
 
 import com.raghav.monitor.common.ConflictException;
 import com.raghav.monitor.common.ResourceNotFoundException;
+import com.raghav.monitor.engine.HealthCheckScheduler;
 import com.raghav.monitor.service.dto.MonitoringConfigRequest;
 import com.raghav.monitor.service.dto.MonitoringConfigResponse;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +16,7 @@ public class MonitoringConfigService {
 
     private final MonitoringConfigRepository configRepository;
     private final RegisteredServiceRepository serviceRepository;
+    private final HealthCheckScheduler healthCheckScheduler;
 
     public MonitoringConfigResponse getByServiceId(Long serviceId) {
         return MonitoringConfigResponse.from(findOrThrow(serviceId));
@@ -33,20 +35,26 @@ public class MonitoringConfigService {
         config.setRegisteredService(service);
         applyRequest(config, request);
 
-        return MonitoringConfigResponse.from(configRepository.save(config));
+        MonitoringConfig saved = configRepository.save(config);
+        healthCheckScheduler.schedule(saved);
+        return MonitoringConfigResponse.from(saved);
     }
 
     @Transactional
     public MonitoringConfigResponse update(Long serviceId, MonitoringConfigRequest request) {
         MonitoringConfig config = findOrThrow(serviceId);
         applyRequest(config, request);
-        return MonitoringConfigResponse.from(configRepository.save(config));
+        MonitoringConfig saved = configRepository.save(config);
+        // reschedule with updated cron / timeout
+        healthCheckScheduler.schedule(saved);
+        return MonitoringConfigResponse.from(saved);
     }
 
     @Transactional
     public void delete(Long serviceId) {
         MonitoringConfig config = findOrThrow(serviceId);
         configRepository.delete(config);
+        healthCheckScheduler.cancel(serviceId);
     }
 
     private MonitoringConfig findOrThrow(Long serviceId) {
