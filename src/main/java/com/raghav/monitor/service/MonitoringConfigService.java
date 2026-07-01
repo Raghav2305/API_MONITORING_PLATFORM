@@ -68,5 +68,6 @@ public class MonitoringConfigService {
         config.setTimeoutMs(request.resolvedTimeoutMs());
         config.setExpectedStatusCode(request.resolvedExpectedStatusCode());
         config.setAlertEmail(request.alertEmail());
+        config.setMinUptimePct(request.resolvedMinUptimePct());
     }
 }

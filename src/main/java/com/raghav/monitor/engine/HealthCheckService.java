@@ -56,10 +56,7 @@ public class HealthCheckService {
 
         HealthCheckResult saved = resultRepository.save(buildResult(service, status, httpCode, responseTimeMs));
 
-        if (status != HealthCheckStatus.UP) {
-            eventPublisher.publishEvent(
-                    new HealthCheckEvent(this, service.getId(), status, config.getAlertEmail()));
-        }
+        eventPublisher.publishEvent(new HealthCheckEvent(this, service.getId(), status, config.getAlertEmail()));
 
         log.debug("Health check [{}] → {} ({}ms, HTTP {})", service.getName(), status, responseTimeMs, httpCode);
         return saved;

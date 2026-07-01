@@ -1,0 +1,2 @@
+ALTER TABLE monitoring_configs
+    ADD COLUMN min_uptime_pct DOUBLE PRECISION NOT NULL DEFAULT 95.0;
