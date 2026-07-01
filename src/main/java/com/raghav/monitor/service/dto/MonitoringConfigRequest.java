@@ -12,7 +12,9 @@ public record MonitoringConfigRequest(
 
         Integer expectedStatusCode,
 
-        String alertEmail
+        String alertEmail,
+
+        Double minUptimePct
 ) {
     public int resolvedTimeoutMs() {
         return timeoutMs != null ? timeoutMs : 5000;
@@ -20,5 +22,9 @@ public record MonitoringConfigRequest(
 
     public int resolvedExpectedStatusCode() {
         return expectedStatusCode != null ? expectedStatusCode : 200;
+    }
+
+    public double resolvedMinUptimePct() {
+        return minUptimePct != null ? minUptimePct : 95.0;
     }
 }

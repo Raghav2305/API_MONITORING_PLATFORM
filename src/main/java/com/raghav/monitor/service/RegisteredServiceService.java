@@ -82,6 +82,7 @@ public class RegisteredServiceService {
         config.setTimeoutMs(request.resolvedTimeoutMs());
         config.setExpectedStatusCode(request.resolvedExpectedStatusCode());
         config.setAlertEmail(request.alertEmail());
+        config.setMinUptimePct(request.resolvedMinUptimePct());
         return config;
     }
 }

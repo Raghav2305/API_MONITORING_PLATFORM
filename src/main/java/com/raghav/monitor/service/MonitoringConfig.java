@@ -31,4 +31,7 @@ public class MonitoringConfig {
 
     @Column(name = "alert_email")
     private String alertEmail;
+
+    @Column(name = "min_uptime_pct", nullable = false)
+    private double minUptimePct = 95.0;
 }

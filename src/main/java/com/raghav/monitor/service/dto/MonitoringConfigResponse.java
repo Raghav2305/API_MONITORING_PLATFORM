@@ -8,7 +8,8 @@ public record MonitoringConfigResponse(
         String cronExpr,
         int timeoutMs,
         int expectedStatusCode,
-        String alertEmail
+        String alertEmail,
+        double minUptimePct
 ) {
     public static MonitoringConfigResponse from(MonitoringConfig config) {
         return new MonitoringConfigResponse(
@@ -17,7 +18,8 @@ public record MonitoringConfigResponse(
                 config.getCronExpr(),
                 config.getTimeoutMs(),
                 config.getExpectedStatusCode(),
-                config.getAlertEmail()
+                config.getAlertEmail(),
+                config.getMinUptimePct()
         );
     }
 }
