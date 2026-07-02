@@ -47,8 +47,7 @@ public class HealthCheckService {
             responseTimeMs = Instant.now().toEpochMilli() - start;
             status = HealthCheckStatus.DOWN;
             log.warn("Health check failed for '{}': {}", service.getName(), ex.getMessage());
-        } catch (Exception ex) {
-            // timeout (TimeoutException wrapped by reactor) and anything else
+        } catch (Exception ex) { //NOSONAR — intentional: reactor wraps TimeoutException unpredictably; must catch broadly to mark service DOWN
             responseTimeMs = Instant.now().toEpochMilli() - start;
             status = HealthCheckStatus.DOWN;
             log.warn("Health check timed out or errored for '{}': {}", service.getName(), ex.getMessage());
