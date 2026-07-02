@@ -1,0 +1,19 @@
+app:
+  image: raghav2305/api-monitoring-platform
+  tag: latest
+  replicas: 1
+  port: 8080
+  nodePort: 30080
+  jwt:
+    secret: c2VjcmV0LWtleS1mb3ItYXBpLW1vbml0b3JpbmctcGxhdGZvcm0tY2hhbmdlLW1lLWluLXByb2Q=
+    expirationMs: "86400000"
+
+postgres:
+  image: postgres:16-alpine
+  db: api_monitor
+  username: raghav
+  password: password
+  storage: 1Gi
+
+redis:
+  image: redis:7-alpine

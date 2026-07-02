@@ -1,0 +1,9 @@
+API Monitoring Platform deployed successfully!
+
+Get the app URL:
+  minikube service api-monitor-app -n {{ .Release.Namespace }} --url
+
+Then open:
+  <URL>/swagger-ui.html
+
+Default credentials: admin / admin123
