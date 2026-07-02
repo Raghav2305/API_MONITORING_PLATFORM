@@ -69,7 +69,7 @@ public class HealthCheckScheduler {
                 config -> {
                     try {
                         healthCheckService.check(config.getRegisteredService(), config);
-                    } catch (Exception ex) {
+                    } catch (Exception ex) { //NOSONAR — circuit breaker: one failing service must not crash the scheduler thread
                         log.error("Unexpected error during health check for service id {}: {}",
                                 serviceId, ex.getMessage());
                     }
