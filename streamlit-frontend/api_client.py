@@ -1,7 +1,8 @@
+import os
 import requests
 import streamlit as st
 
-BASE_URL = "http://localhost:8080"
+BASE_URL = os.getenv("BACKEND_URL", "http://localhost:8080")
 
 
 def _headers():

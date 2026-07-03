@@ -86,7 +86,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build and push image
+      - name: Build and push backend image
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -95,5 +95,17 @@ jobs:
           tags: |
             raghav2305/api-monitoring-platform:latest
             raghav2305/api-monitoring-platform:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./streamlit-frontend
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            raghav2305/api-monitoring-streamlit:latest
+            raghav2305/api-monitoring-streamlit:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

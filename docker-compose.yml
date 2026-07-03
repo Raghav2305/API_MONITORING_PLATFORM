@@ -48,5 +48,17 @@ services:
         condition: service_healthy
     restart: on-failure
 
+  streamlit:
+    build: ./streamlit-frontend
+    container_name: api-monitor-streamlit
+    ports:
+      - "8501:8501"
+    environment:
+      BACKEND_URL: http://app:8080
+    depends_on:
+      app:
+        condition: service_started
+    restart: on-failure
+
 volumes:
   postgres_data:
