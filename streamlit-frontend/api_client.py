@@ -101,6 +101,32 @@ def resolve_alert(alert_id: int):
     return r
 
 
+# ── Users ─────────────────────────────────────────────────────────────────────
+
+def get_users():
+    r = requests.get(f"{BASE_URL}/api/users", headers=_headers())
+    return _data(r) or []
+
+
+def create_user(username: str, password: str, role: str):
+    r = requests.post(f"{BASE_URL}/api/users",
+                      json={"username": username, "password": password, "role": role},
+                      headers=_headers())
+    return r
+
+
+def deactivate_user(user_id: int):
+    r = requests.put(f"{BASE_URL}/api/users/{user_id}/deactivate", headers=_headers())
+    return r
+
+
+def change_password(current_password: str, new_password: str):
+    r = requests.put(f"{BASE_URL}/api/users/me/password",
+                     json={"currentPassword": current_password, "newPassword": new_password},
+                     headers=_headers())
+    return r
+
+
 # ── Reports ───────────────────────────────────────────────────────────────────
 
 def generate_report(service_id: int, from_dt: str, to_dt: str):
