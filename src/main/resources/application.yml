@@ -33,6 +33,15 @@ spring:
     redis:
       time-to-live: 60000   # 60 seconds for dashboard cache
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
 server:
   port: 8080
   error:
