@@ -25,6 +25,9 @@ Built as a portfolio project to demonstrate a broad set of backend engineering s
 | Testing | JUnit 5 + Mockito + Spring MockMvc |
 | Frontend | Python + Streamlit + Plotly |
 | Build | Maven |
+| Containerization | Docker + Docker Compose |
+| CI/CD | GitHub Actions (build + test on PR, Docker push on merge to main) |
+| Orchestration | Kubernetes (Minikube for local) + Helm |
 
 ---
 
@@ -49,11 +52,26 @@ Built as a portfolio project to demonstrate a broad set of backend engineering s
 - Redis running on `localhost:6379`
 - Python 3.9+ (for the Streamlit frontend)
 
+Or just **Docker Desktop** to run everything via Docker Compose with a single command.
+
 ---
 
 ## Getting Started
 
-### 1. Database setup
+### Option A — Docker Compose (recommended)
+
+```bash
+docker compose up --build -d
+```
+
+All three services (app, PostgreSQL, Redis) start automatically with health checks.
+
+- API: http://localhost:8080
+- Swagger UI: http://localhost:8080/swagger-ui.html
+
+### Option B — Local (manual)
+
+#### 1. Database setup
 
 ```sql
 CREATE DATABASE api_monitor;
@@ -61,25 +79,21 @@ CREATE DATABASE api_monitor;
 
 Flyway runs migrations automatically on startup — no manual schema setup needed.
 
-### 2. Backend
+#### 2. Backend
 
 ```bash
-cd api-monitoring-platform
 mvn spring-boot:run
 ```
 
-API available at `http://localhost:8080`
-Swagger UI at `http://localhost:8080/swagger-ui.html`
-
-### 3. Frontend
+#### 3. Frontend
 
 ```bash
-cd api-monitoring-platform/streamlit-frontend
+cd streamlit-frontend
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Dashboard available at `http://localhost:8501`
+Frontend available at `http://localhost:8501`
 
 ### Default credentials
 
@@ -123,12 +137,42 @@ api-monitoring-platform/
 │   ├── application.yml
 │   └── logback-spring.xml
 ├── src/test/          JUnit 5 + Mockito unit tests, MockMvc integration tests
-└── streamlit-frontend/
-    ├── app.py
-    ├── api_client.py
-    ├── sidebar.py
-    └── pages/         Dashboard, Services, Health Checks, Alerts, Reports
+├── streamlit-frontend/
+│   ├── app.py
+│   ├── api_client.py
+│   ├── sidebar.py
+│   └── pages/         Dashboard, Services, Health Checks, Alerts, Reports
+├── k8s/               Raw Kubernetes manifests (namespace, secrets, postgres, redis, app)
+├── helm/api-monitor/  Helm chart wrapping k8s manifests with parameterized values
+├── .github/workflows/ GitHub Actions CI/CD pipeline
+├── Dockerfile         Multi-stage build (Maven build → eclipse-temurin JRE runtime)
+├── docker-compose.yml App + PostgreSQL + Redis with health checks
+└── COMMANDS.md        Full command reference for all deployment options
 ```
+
+---
+
+## Deployment
+
+### Docker Compose
+
+```bash
+docker compose up --build -d
+```
+
+### Kubernetes (Minikube)
+
+```bash
+minikube start
+helm install api-monitor helm/api-monitor -n api-monitor --create-namespace
+minikube service api-monitor-app -n api-monitor --url
+```
+
+### CI/CD
+
+Every push triggers the GitHub Actions pipeline:
+- **All branches** — Maven build + full test suite (with PostgreSQL and Redis service containers)
+- **Main branch** — additionally builds and pushes `raghav2305/api-monitoring-platform:latest` to Docker Hub
 
 ---
 
@@ -164,4 +208,4 @@ Requires PostgreSQL and Redis to be running (integration tests spin up the full 
 - [x] Phase 6 — Reporting + S3 stub
 - [x] Phase 7 — Testing + structured logging + code quality
 - [x] Phase 8 — Streamlit frontend
-- [ ] Phase 9 — Docker + Kubernetes (Minikube) + Helm + GitHub Actions CI/CD
+- [x] Phase 9 — Docker + Kubernetes (Minikube) + Helm + GitHub Actions CI/CD
