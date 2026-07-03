@@ -90,7 +90,7 @@ if is_admin:
                                        (s["name"] for s in services if s["id"] == i), str(i)))
         if st.button("Deregister", type="primary"):
             r = api.deregister_service(selected_id)
-            if r.status_code == 204:
+            if r.status_code == 200:
                 st.success("Service deregistered.")
                 st.rerun()
             else:

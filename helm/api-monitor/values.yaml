@@ -17,3 +17,9 @@ postgres:
 
 redis:
   image: redis:7-alpine
+
+streamlit:
+  image: raghav2305/api-monitoring-streamlit
+  tag: latest
+  port: 8501
+  nodePort: 30501
