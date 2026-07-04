@@ -33,6 +33,18 @@ def login(username: str, password: str):
     return r
 
 
+def forgot_password(username: str):
+    r = requests.post(f"{BASE_URL}/api/auth/forgot-password",
+                      json={"username": username})
+    return r
+
+
+def reset_password(token: str, new_password: str):
+    r = requests.post(f"{BASE_URL}/api/auth/reset-password",
+                      json={"token": token, "newPassword": new_password})
+    return r
+
+
 # ── Services ──────────────────────────────────────────────────────────────────
 
 def get_services():

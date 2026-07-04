@@ -8,7 +8,53 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# ── Auth guard ────────────────────────────────────────────────────────────────
+# ── Pre-login flows ───────────────────────────────────────────────────────────
+
+def show_forgot_password():
+    st.title("API Health & Observability Platform")
+    st.subheader("Forgot Password")
+    with st.form("forgot_form"):
+        username = st.text_input("Username")
+        submitted = st.form_submit_button("Send Reset Token", use_container_width=True)
+    if submitted:
+        if not username:
+            st.error("Username is required.")
+        else:
+            api.forgot_password(username)
+            st.success("If the username exists, a reset token has been sent.")
+    if st.button("Back to Login"):
+        del st.session_state["show_forgot"]
+        st.rerun()
+
+
+def show_reset_password():
+    st.title("API Health & Observability Platform")
+    st.subheader("Reset Password")
+    with st.form("reset_form"):
+        token = st.text_input("Reset Token")
+        new_password = st.text_input("New Password", type="password")
+        confirm_password = st.text_input("Confirm New Password", type="password")
+        submitted = st.form_submit_button("Reset Password", use_container_width=True)
+    if submitted:
+        if not token or not new_password or not confirm_password:
+            st.error("All fields are required.")
+        elif new_password != confirm_password:
+            st.error("Passwords do not match.")
+        elif len(new_password) < 6:
+            st.error("Password must be at least 6 characters.")
+        else:
+            r = api.reset_password(token, new_password)
+            if r.status_code == 200:
+                st.success("Password reset successfully. Please log in.")
+                del st.session_state["show_reset"]
+                st.rerun()
+            else:
+                body = r.json()
+                st.error(body.get("message", "Invalid or expired token."))
+    if st.button("Back to Login"):
+        del st.session_state["show_reset"]
+        st.rerun()
+
 
 def show_login():
     st.title("API Health & Observability Platform")
@@ -22,21 +68,37 @@ def show_login():
     if submitted:
         if not username or not password:
             st.error("Username and password are required.")
-            return
-        r = api.login(username, password)
-        if r.status_code == 200:
-            body = r.json()
-            data = body.get("data", {})
-            st.session_state["token"] = data.get("token")
-            st.session_state["username"] = data.get("username")
-            st.session_state["role"] = data.get("role")
-            st.rerun()
         else:
-            st.error("Invalid credentials.")
+            r = api.login(username, password)
+            if r.status_code == 200:
+                body = r.json()
+                data = body.get("data", {})
+                st.session_state["token"] = data.get("token")
+                st.session_state["username"] = data.get("username")
+                st.session_state["role"] = data.get("role")
+                st.rerun()
+            else:
+                body = r.json()
+                st.error(body.get("message", "Invalid credentials."))
 
+    col1, col2 = st.columns(2)
+    if col1.button("Forgot Password?"):
+        st.session_state["show_forgot"] = True
+        st.rerun()
+    if col2.button("Have a reset token?"):
+        st.session_state["show_reset"] = True
+        st.rerun()
+
+
+# ── Route pre-login screens ───────────────────────────────────────────────────
 
 if "token" not in st.session_state:
-    show_login()
+    if st.session_state.get("show_forgot"):
+        show_forgot_password()
+    elif st.session_state.get("show_reset"):
+        show_reset_password()
+    else:
+        show_login()
     st.stop()
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
@@ -49,7 +111,7 @@ with st.sidebar:
         st.session_state.clear()
         st.rerun()
 
-# ── Home redirect ─────────────────────────────────────────────────────────────
+# ── Home ──────────────────────────────────────────────────────────────────────
 
 st.title("API Health & Observability Platform")
 st.info("Use the sidebar to navigate between pages.")
