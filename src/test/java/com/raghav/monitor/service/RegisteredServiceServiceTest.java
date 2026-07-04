@@ -1,16 +1,23 @@
 package com.raghav.monitor.service;
 
+import com.raghav.monitor.auth.Role;
+import com.raghav.monitor.auth.User;
+import com.raghav.monitor.auth.UserRepository;
 import com.raghav.monitor.common.ConflictException;
 import com.raghav.monitor.common.ResourceNotFoundException;
 import com.raghav.monitor.engine.HealthCheckScheduler;
 import com.raghav.monitor.service.dto.RegisterServiceRequest;
 import com.raghav.monitor.service.dto.ServiceResponse;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
 import java.util.Optional;
@@ -24,9 +31,26 @@ import static org.mockito.Mockito.*;
 class RegisteredServiceServiceTest {
 
     @Mock RegisteredServiceRepository serviceRepository;
+    @Mock UserRepository userRepository;
     @Mock HealthCheckScheduler healthCheckScheduler;
 
     @InjectMocks RegisteredServiceService registeredServiceService;
+
+    private User adminUser;
+
+    @BeforeEach
+    void setUpSecurityContext() {
+        adminUser = new User();
+        adminUser.setId(1L);
+        adminUser.setUsername("admin");
+        adminUser.setRole(Role.ADMIN);
+
+        var auth = new UsernamePasswordAuthenticationToken(
+                "admin", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+        SecurityContextHolder.getContext().setAuthentication(auth);
+
+        when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
+    }
 
     @Test
     void register_savesService_whenNameIsUnique() {
@@ -63,7 +87,7 @@ class RegisteredServiceServiceTest {
         RegisteredService s2 = new RegisteredService();
         s2.setId(2L); s2.setName("s2"); s2.setBaseUrl("http://s2.com");
 
-        when(serviceRepository.findAll()).thenReturn(List.of(s1, s2));
+        when(serviceRepository.findAllByOrderByIdAsc()).thenReturn(List.of(s1, s2));
 
         List<ServiceResponse> result = registeredServiceService.listAll();
 
