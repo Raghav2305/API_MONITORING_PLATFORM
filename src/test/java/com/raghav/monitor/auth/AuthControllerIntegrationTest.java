@@ -26,7 +26,8 @@ class AuthControllerIntegrationTest {
                         .content(objectMapper.writeValueAsString(new LoginRequest("admin", "admin123"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.token").isNotEmpty())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty())
                 .andExpect(jsonPath("$.data.role").value("ADMIN"));
     }
 
