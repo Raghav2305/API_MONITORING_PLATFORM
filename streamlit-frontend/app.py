@@ -73,7 +73,8 @@ def show_login():
             if r.status_code == 200:
                 body = r.json()
                 data = body.get("data", {})
-                st.session_state["token"] = data.get("token")
+                st.session_state["token"] = data.get("accessToken")
+                st.session_state["refresh_token"] = data.get("refreshToken")
                 st.session_state["username"] = data.get("username")
                 st.session_state["role"] = data.get("role")
                 st.rerun()
@@ -108,6 +109,7 @@ with st.sidebar:
     st.caption(st.session_state.get("role", ""))
     st.divider()
     if st.button("Logout", use_container_width=True):
+        api.logout(st.session_state.get("refresh_token", ""))
         st.session_state.clear()
         st.rerun()
 

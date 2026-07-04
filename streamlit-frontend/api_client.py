@@ -10,9 +10,24 @@ def _headers():
     return {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
 
+def _try_refresh():
+    refresh_token = st.session_state.get("refresh_token")
+    if not refresh_token:
+        return False
+    r = requests.post(f"{BASE_URL}/api/auth/refresh",
+                      json={"refreshToken": refresh_token})
+    if r.status_code == 200:
+        data = r.json().get("data", {})
+        st.session_state["token"] = data.get("accessToken")
+        return True
+    return False
+
+
 def _data(response):
     """Unwrap ApiResponse envelope, raise on error."""
     if response.status_code == 401:
+        if _try_refresh():
+            st.rerun()
         st.session_state.clear()
         st.error("Session expired. Please log in again.")
         st.stop()
@@ -31,6 +46,17 @@ def login(username: str, password: str):
     r = requests.post(f"{BASE_URL}/api/auth/login",
                       json={"username": username, "password": password})
     return r
+
+
+def refresh_token(token: str):
+    r = requests.post(f"{BASE_URL}/api/auth/refresh",
+                      json={"refreshToken": token})
+    return r
+
+
+def logout(token: str):
+    requests.post(f"{BASE_URL}/api/auth/logout",
+                  json={"refreshToken": token})
 
 
 def forgot_password(username: str):
