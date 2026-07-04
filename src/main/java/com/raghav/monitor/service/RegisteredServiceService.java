@@ -1,10 +1,15 @@
 package com.raghav.monitor.service;
 
+import com.raghav.monitor.auth.Role;
+import com.raghav.monitor.auth.User;
+import com.raghav.monitor.auth.UserRepository;
 import com.raghav.monitor.common.ConflictException;
 import com.raghav.monitor.common.ResourceNotFoundException;
 import com.raghav.monitor.engine.HealthCheckScheduler;
 import com.raghav.monitor.service.dto.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,12 +21,15 @@ import java.util.List;
 public class RegisteredServiceService {
 
     private final RegisteredServiceRepository serviceRepository;
+    private final UserRepository userRepository;
     private final HealthCheckScheduler healthCheckScheduler;
 
     public List<ServiceResponse> listAll() {
-        return serviceRepository.findAll().stream()
-                .map(ServiceResponse::from)
-                .toList();
+        User caller = currentUser();
+        List<RegisteredService> services = isAdmin(caller)
+                ? serviceRepository.findAllByOrderByIdAsc()
+                : serviceRepository.findAllByOwnerIdOrderByIdAsc(caller.getId());
+        return services.stream().map(ServiceResponse::from).toList();
     }
 
     public ServiceResponse getById(Long id) {
@@ -30,14 +38,23 @@ public class RegisteredServiceService {
 
     @Transactional
     public ServiceResponse register(RegisterServiceRequest request) {
-        if (serviceRepository.existsByNameAndActiveTrue(request.name())) {
-            throw new ConflictException("An active service named '" + request.name() + "' already exists");
+        User caller = currentUser();
+
+        if (isAdmin(caller)) {
+            if (serviceRepository.existsByNameAndActiveTrue(request.name())) {
+                throw new ConflictException("An active service named '" + request.name() + "' already exists");
+            }
+        } else {
+            if (serviceRepository.existsByNameAndActiveTrueAndOwnerId(request.name(), caller.getId())) {
+                throw new ConflictException("You already have an active service named '" + request.name() + "'");
+            }
         }
 
         RegisteredService entity = new RegisteredService();
         entity.setName(request.name());
         entity.setBaseUrl(request.baseUrl());
         entity.setOwnerEmail(request.ownerEmail());
+        entity.setOwner(caller);
 
         RegisteredService saved = serviceRepository.save(entity);
 
@@ -71,8 +88,23 @@ public class RegisteredServiceService {
     }
 
     private RegisteredService findOrThrow(Long id) {
-        return serviceRepository.findById(id)
+        User caller = currentUser();
+        if (isAdmin(caller)) {
+            return serviceRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Service", id));
+        }
+        return serviceRepository.findByIdAndOwnerId(id, caller.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Service", id));
+    }
+
+    private User currentUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return userRepository.findByUsername(auth.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    }
+
+    private boolean isAdmin(User user) {
+        return user.getRole() == Role.ADMIN;
     }
 
     private MonitoringConfig buildConfig(MonitoringConfigRequest request, RegisteredService service) {

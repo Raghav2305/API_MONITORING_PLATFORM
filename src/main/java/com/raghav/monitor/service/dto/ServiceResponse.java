@@ -9,6 +9,7 @@ public record ServiceResponse(
         String name,
         String baseUrl,
         String ownerEmail,
+        String ownerUsername,
         boolean active,
         LocalDateTime createdAt,
         MonitoringConfigResponse monitoringConfig
@@ -17,12 +18,14 @@ public record ServiceResponse(
         MonitoringConfigResponse configResponse = service.getMonitoringConfig() != null
                 ? MonitoringConfigResponse.from(service.getMonitoringConfig())
                 : null;
+        String ownerUsername = service.getOwner() != null ? service.getOwner().getUsername() : null;
 
         return new ServiceResponse(
                 service.getId(),
                 service.getName(),
                 service.getBaseUrl(),
                 service.getOwnerEmail(),
+                ownerUsername,
                 service.isActive(),
                 service.getCreatedAt(),
                 configResponse

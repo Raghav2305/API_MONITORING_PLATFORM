@@ -38,7 +38,7 @@ public class ServiceController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
     @Operation(summary = "Register a new service (optionally include monitoring config in the body)")
     public ResponseEntity<ApiResponse<ServiceResponse>> register(@Valid @RequestBody RegisterServiceRequest request) {
         ServiceResponse response = serviceService.register(request);
@@ -46,7 +46,7 @@ public class ServiceController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
     @Operation(summary = "Update an existing service")
     public ResponseEntity<ApiResponse<ServiceResponse>> update(
             @PathVariable Long id,
@@ -55,7 +55,7 @@ public class ServiceController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
     @Operation(summary = "Deregister a service (soft delete — sets active = false)")
     public ResponseEntity<ApiResponse<Void>> deregister(@PathVariable Long id) {
         serviceService.deregister(id);

@@ -1,5 +1,6 @@
 package com.raghav.monitor.service;
 
+import com.raghav.monitor.auth.User;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -32,6 +33,10 @@ public class RegisteredService {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
+    private User owner;
 
     @OneToOne(mappedBy = "registeredService", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     private MonitoringConfig monitoringConfig;
