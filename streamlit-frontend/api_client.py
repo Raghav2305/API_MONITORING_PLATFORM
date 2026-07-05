@@ -141,6 +141,11 @@ def resolve_alert(alert_id: int):
 
 # ── Users ─────────────────────────────────────────────────────────────────────
 
+def get_me():
+    r = requests.get(f"{BASE_URL}/api/users/me", headers=_headers())
+    return _data(r)
+
+
 def get_users():
     r = requests.get(f"{BASE_URL}/api/users", headers=_headers())
     return _data(r) or []

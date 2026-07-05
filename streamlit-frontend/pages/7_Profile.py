@@ -9,6 +9,7 @@ st.title("Profile")
 
 st.subheader("Account Details")
 st.write(f"**Username:** {st.session_state.get('username')}")
+st.write(f"**Email:** {st.session_state.get('email') or '—'}")
 st.write(f"**Role:** {st.session_state.get('role')}")
 
 st.divider()

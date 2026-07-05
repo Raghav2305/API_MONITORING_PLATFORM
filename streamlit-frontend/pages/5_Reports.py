@@ -7,8 +7,6 @@ from sidebar import show_sidebar
 st.set_page_config(page_title="Reports", layout="wide")
 show_sidebar()
 
-is_admin = st.session_state.get("role") == "ADMIN"
-
 st.title("Reports")
 
 services = api.get_services()
@@ -25,35 +23,34 @@ selected_id = st.selectbox(
 
 st.divider()
 
-# ── Generate report (admin only) ──────────────────────────────────────────────
+# ── Generate report ───────────────────────────────────────────────────────────
 
-if is_admin:
-    st.subheader("Generate Report")
+st.subheader("Generate Report")
 
-    col1, col2 = st.columns(2)
-    with col1:
-        from_date = st.date_input("From", value=datetime.now() - timedelta(days=1))
-        from_time = st.time_input("From time", value=datetime.min.time())
-    with col2:
-        to_date = st.date_input("To", value=datetime.now())
-        to_time = st.time_input("To time", value=datetime.now().time())
+col1, col2 = st.columns(2)
+with col1:
+    from_date = st.date_input("From", value=datetime.now() - timedelta(days=1))
+    from_time = st.time_input("From time", value=datetime.min.time())
+with col2:
+    to_date = st.date_input("To", value=datetime.now())
+    to_time = st.time_input("To time", value=datetime.now().time())
 
-    if st.button("Generate CSV Report", type="primary"):
-        from_dt = datetime.combine(from_date, from_time).strftime("%Y-%m-%dT%H:%M:%S")
-        to_dt = datetime.combine(to_date, to_time).strftime("%Y-%m-%dT%H:%M:%S")
+if st.button("Generate CSV Report", type="primary"):
+    from_dt = datetime.combine(from_date, from_time).strftime("%Y-%m-%dT%H:%M:%S")
+    to_dt = datetime.combine(to_date, to_time).strftime("%Y-%m-%dT%H:%M:%S")
 
-        with st.spinner("Generating report..."):
-            r = api.generate_report(selected_id, from_dt, to_dt)
+    with st.spinner("Generating report..."):
+        r = api.generate_report(selected_id, from_dt, to_dt)
 
-        if r.status_code == 200:
-            data = r.json().get("data", {})
-            st.success(f"Report generated — {data.get('rowCount', 0)} rows.")
-            st.rerun()
-        else:
-            body = r.json()
-            st.error(body.get("message", "Failed to generate report."))
+    if r.status_code == 200:
+        data = r.json().get("data", {})
+        st.success(f"Report generated — {data.get('rowCount', 0)} rows.")
+        st.rerun()
+    else:
+        body = r.json()
+        st.error(body.get("message", "Failed to generate report."))
 
-    st.divider()
+st.divider()
 
 # ── Report history ────────────────────────────────────────────────────────────
 
