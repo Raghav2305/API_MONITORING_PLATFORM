@@ -31,6 +31,11 @@ public class UserService {
     @Value("${app.mail.from}")
     private String mailFrom;
 
+    public UserResponse getByUsername(String username) {
+        return UserResponse.from(userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username)));
+    }
+
     public List<UserResponse> listAll() {
         return userRepository.findAllByOrderByIdAsc().stream()
                 .map(UserResponse::from)

@@ -45,6 +45,13 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.ok(null, "User deactivated"));
     }
 
+    @GetMapping("/me")
+    @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
+    @Operation(summary = "Get own profile")
+    public ResponseEntity<ApiResponse<UserResponse>> me(Principal principal) {
+        return ResponseEntity.ok(ApiResponse.ok(userService.getByUsername(principal.getName())));
+    }
+
     @PutMapping("/me/password")
     @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
     @Operation(summary = "Change own password")
