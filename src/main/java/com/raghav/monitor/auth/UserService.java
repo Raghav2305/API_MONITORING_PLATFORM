@@ -46,6 +46,7 @@ public class UserService {
         user.setUsername(request.username());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setRole(request.role());
+        user.setEmail(request.email());
         return UserResponse.from(userRepository.save(user));
     }
 
@@ -82,7 +83,8 @@ public class UserService {
             String body = String.format(
                     "Hi %s,\n\nUse the token below to reset your password (valid for 1 hour):\n\n%s\n\nIf you did not request this, ignore this email.",
                     user.getUsername(), token);
-            emailService.sendAlert(user.getUsername(), subject, body);
+            String to = user.getEmail() != null ? user.getEmail() : user.getUsername();
+            emailService.sendAlert(to, subject, body);
             log.info("Password reset token generated for user: {}", user.getUsername());
         });
     }

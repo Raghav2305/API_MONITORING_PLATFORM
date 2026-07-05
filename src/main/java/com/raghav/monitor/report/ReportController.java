@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,10 +29,10 @@ public class ReportController {
 
     private final ReportService reportService;
     private final ReportRepository reportRepository;
-    private final LocalFileReportStorageService localStorageService;
+    private final ReportStorageService storageService;
 
     @PostMapping("/{serviceId}/generate")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
     @Operation(summary = "Generate a CSV report for a service over a date range (default: last 24h)")
     public ResponseEntity<ApiResponse<ReportResponse>> generate(
             @PathVariable Long serviceId,
@@ -54,20 +55,29 @@ public class ReportController {
 
     @GetMapping("/download/{filename}")
     @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
-    @Operation(summary = "Download a generated report file")
-    public ResponseEntity<byte[]> download(@PathVariable String filename) {
-        reportRepository.findByFilename(filename)
+    @Operation(summary = "Download a generated report — redirects to presigned URL in prod, serves file directly in dev")
+    public ResponseEntity<?> download(@PathVariable String filename) {
+        Report report = reportRepository.findByFilename(filename)
                 .orElseThrow(() -> new ResourceNotFoundException("Report not found: " + filename));
 
-        String location = localStorageService.getStoragePath(filename);
-        try {
-            byte[] content = Files.readAllBytes(Paths.get(location));
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
-                    .contentType(MediaType.parseMediaType("text/csv"))
-                    .body(content);
-        } catch (IOException ex) {
-            throw new UncheckedIOException("Could not read report file: " + filename, ex);
+        String downloadUrl = storageService.getDownloadUrl(filename);
+
+        // In prod (R2) the URL is a remote presigned URL — redirect to it.
+        // In dev (local file) the URL is a localhost path — serve the file directly.
+        if (downloadUrl.startsWith("http://localhost") || downloadUrl.startsWith("http://127")) {
+            try {
+                byte[] content = Files.readAllBytes(Paths.get(report.getStorageLocation()));
+                return ResponseEntity.ok()
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                        .contentType(MediaType.parseMediaType("text/csv"))
+                        .body(content);
+            } catch (IOException ex) {
+                throw new UncheckedIOException("Could not read report file: " + filename, ex);
+            }
         }
+
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .header(HttpHeaders.LOCATION, downloadUrl)
+                .build();
     }
 }
