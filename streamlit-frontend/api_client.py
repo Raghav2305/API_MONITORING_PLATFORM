@@ -146,9 +146,9 @@ def get_users():
     return _data(r) or []
 
 
-def create_user(username: str, password: str, role: str):
+def create_user(username: str, password: str, role: str, email: str = None):
     r = requests.post(f"{BASE_URL}/api/users",
-                      json={"username": username, "password": password, "role": role},
+                      json={"username": username, "password": password, "role": role, "email": email},
                       headers=_headers())
     return r
 
