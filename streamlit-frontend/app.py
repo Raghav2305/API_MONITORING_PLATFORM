@@ -77,6 +77,9 @@ def show_login():
                 st.session_state["refresh_token"] = data.get("refreshToken")
                 st.session_state["username"] = data.get("username")
                 st.session_state["role"] = data.get("role")
+                me = api.get_me()
+                if me:
+                    st.session_state["email"] = me.get("email")
                 st.rerun()
             else:
                 body = r.json()

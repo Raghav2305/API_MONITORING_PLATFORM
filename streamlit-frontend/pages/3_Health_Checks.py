@@ -44,9 +44,10 @@ st.divider()
 
 # ── History chart ─────────────────────────────────────────────────────────────
 
-st.subheader("Response Time History (last 50 checks)")
+st.subheader("Response Time History")
 
-history = api.get_check_history(selected_id, page=0, size=50)
+page = st.session_state.get(f"hc_page_{selected_id}", 0)
+history = api.get_check_history(selected_id, page=page, size=50)
 
 if history:
     df = pd.DataFrame(history)
@@ -83,5 +84,19 @@ if history:
         use_container_width=True,
         hide_index=True,
     )
+
+    col_prev, col_info, col_next = st.columns([1, 2, 1])
+    with col_prev:
+        if page > 0:
+            if st.button("← Previous"):
+                st.session_state[f"hc_page_{selected_id}"] = page - 1
+                st.rerun()
+    with col_info:
+        st.caption(f"Page {page + 1} · showing up to 50 results")
+    with col_next:
+        if len(history) == 50:
+            if st.button("Next →"):
+                st.session_state[f"hc_page_{selected_id}"] = page + 1
+                st.rerun()
 else:
     st.info("No history available yet.")
