@@ -1,8 +1,8 @@
 # API Health & Observability Platform
 
-A production-grade backend platform for monitoring microservice health endpoints. Teams register their services, the platform polls them on a configurable schedule, classifies results, aggregates metrics, sends threshold-based alerts, and generates downloadable reports — all exposed through a secured REST API and a Streamlit dashboard.
+A production-grade platform for monitoring microservice health endpoints. Teams register their services, the platform polls them on a configurable schedule, classifies results, aggregates metrics, sends threshold-based alerts, and generates downloadable reports — all exposed through a secured REST API and a Streamlit dashboard.
 
-Built as a portfolio project to demonstrate a broad set of backend engineering skills across the full stack of technologies used in modern Java backend development.
+Built as a portfolio project demonstrating a broad set of backend engineering skills, then evolved into a fully multi-tenant product with real cloud integrations.
 
 ---
 
@@ -13,34 +13,40 @@ Built as a portfolio project to demonstrate a broad set of backend engineering s
 | Language | Java 17 |
 | Framework | Spring Boot 3.5.3 |
 | REST & Docs | Spring MVC, Swagger / OpenAPI 3 (springdoc 2.8.0) |
-| Security | Spring Security 6 + JWT (jjwt 0.12.6) |
+| Security | Spring Security 6 + JWT (jjwt 0.12.6) — access + refresh tokens |
 | ORM | Spring Data JPA + Hibernate 6 |
-| Database | PostgreSQL (Flyway migrations) |
+| Database | PostgreSQL (Flyway migrations V1–V9) |
 | HTTP Client | Spring WebClient (non-blocking, reactive) |
 | Scheduling | Spring Scheduler + TaskScheduler (dynamic per-service cron) |
-| Caching | Redis (`@Cacheable` on dashboard, 60s TTL) |
-| Email | AWS SES (stubbed with console logger in dev) |
-| Storage | AWS S3 (stubbed with local file storage in dev) |
-| Logging | Logback + logstash-logback-encoder (colored console dev / JSON prod) + MDC request tracing |
-| Testing | JUnit 5 + Mockito + Spring MockMvc |
+| Caching | Redis (`@Cacheable` on dashboard, per-user cache key) |
+| Email | Gmail SMTP via `spring-boot-starter-mail` (console logger in dev) |
+| Storage | Cloudflare R2 via AWS S3 SDK (local file stub in dev) |
+| Logging | Logback + logstash-logback-encoder (colored console dev / JSON prod) + MDC tracing |
+| Testing | JUnit 5 + Mockito + Spring MockMvc (41 tests) |
 | Frontend | Python + Streamlit + Plotly |
 | Build | Maven |
 | Containerization | Docker + Docker Compose |
 | CI/CD | GitHub Actions (build + test on PR, Docker push on merge to main) |
-| Orchestration | Kubernetes (Minikube for local) + Helm |
+| Orchestration | Kubernetes (Minikube) + Helm |
 
 ---
 
 ## Features
 
+### Core Platform
 - **Service Registry** — register, update, and deregister monitored services with full CRUD
 - **Health Check Engine** — non-blocking WebClient polling on per-service cron schedules; dynamic rescheduling without restart
 - **Status Classification** — UP / DEGRADED / DOWN based on HTTP status code and response time thresholds
 - **Metrics & Analytics** — hourly and daily aggregation jobs, 30-day data retention, live uptime calculation
-- **Alerting** — three alert rules (DOWN, 3 consecutive slow checks, 24h uptime below threshold), deduplication, auto-resolution, email notifications
-- **Reporting** — on-demand CSV report generation with summary header and per-check data rows; S3-backed storage (local file stub in dev)
-- **JWT Auth** — stateless JWT authentication with ADMIN and VIEWER roles enforced via `@PreAuthorize`
-- **Streamlit Dashboard** — login-gated UI covering dashboard, services, health check history, alerts, and report generation/download
+- **Alerting** — three alert rules (DOWN, 3 consecutive slow checks, 24h uptime below threshold), deduplication, auto-resolution, email notifications via Gmail SMTP
+- **Reporting** — on-demand CSV report generation; uploaded to Cloudflare R2 with presigned download URLs (1-hour validity)
+
+### Multi-tenant Product Features
+- **User Management** — ADMIN can create/deactivate users; users change their own password; soft deactivation blocks login at the Spring Security level
+- **JWT Lifecycle** — 15-minute access tokens + 7-day refresh tokens; silent frontend refresh on expiry; server-side revocation on logout
+- **Password Reset** — forgot-password flow generates a single-use UUID token (1-hour TTL) sent via Gmail; reset invalidates the token immediately
+- **Multi-tenancy** — every service is owned by the user who registered it; VIEWERs see and manage only their own services; ADMIN sees all; dashboard scoped per user with per-username Redis cache key
+- **Role-based Access** — ADMIN manages users, sees all data; VIEWER manages their own services, generates their own reports
 
 ---
 
@@ -64,10 +70,11 @@ Or just **Docker Desktop** to run everything via Docker Compose with a single co
 docker compose up --build -d
 ```
 
-All three services (app, PostgreSQL, Redis) start automatically with health checks.
+All services (app, PostgreSQL, Redis, Streamlit) start automatically.
 
 - API: http://localhost:8080
 - Swagger UI: http://localhost:8080/swagger-ui.html
+- Streamlit Dashboard: http://localhost:8501
 
 ### Option B — Local (manual)
 
@@ -77,7 +84,7 @@ All three services (app, PostgreSQL, Redis) start automatically with health chec
 CREATE DATABASE api_monitor;
 ```
 
-Flyway runs migrations automatically on startup — no manual schema setup needed.
+Flyway runs all migrations automatically on startup.
 
 #### 2. Backend
 
@@ -93,8 +100,6 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Frontend available at `http://localhost:8501`
-
 ### Default credentials
 
 | Username | Password | Role |
@@ -104,19 +109,38 @@ Frontend available at `http://localhost:8501`
 
 ---
 
+## Production Profile
+
+Real email and cloud storage are activated via the `prod` Spring profile. Set the following environment variables:
+
+```bash
+export SPRING_PROFILES_ACTIVE=prod
+export GMAIL_USERNAME=your@gmail.com
+export GMAIL_APP_PASSWORD=your-16-char-app-password
+export CLOUDFLARE_R2_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+export CLOUDFLARE_R2_ACCESS_KEY=your-access-key
+export CLOUDFLARE_R2_SECRET_KEY=your-secret-key
+export CLOUDFLARE_R2_BUCKET=api-monitor-reports
+```
+
+In dev (no profile set): email tokens are logged to the console, reports are saved to `./reports/`.
+
+---
+
 ## API Overview
 
 | Module | Endpoints |
 |--------|-----------|
-| Auth | `POST /api/auth/login` |
+| Auth | `POST /api/auth/login`, `/refresh`, `/logout`, `/forgot-password`, `/reset-password` |
+| Users | `GET/POST /api/users`, `PUT /api/users/{id}/deactivate`, `GET/PUT /api/users/me` |
 | Services | `GET/POST /api/services`, `GET/PUT/DELETE /api/services/{id}` |
 | Monitoring Config | `GET/POST/PUT/DELETE /api/services/{serviceId}/config` |
-| Health Checks | `GET /api/health/{serviceId}/latest`, `GET /api/health/{serviceId}/history` |
-| Metrics | `GET /api/metrics/dashboard`, `GET /api/metrics/{serviceId}/history`, `/summary`, `/uptime` |
-| Alerts | `GET /api/alerts/{serviceId}`, `GET /api/alerts/{serviceId}/active`, `PUT /api/alerts/{alertId}/resolve` |
-| Reports | `POST /api/reports/{serviceId}/generate`, `GET /api/reports/{serviceId}`, `GET /api/reports/download/{filename}` |
+| Health Checks | `GET /api/health/{serviceId}/latest`, `/history` |
+| Metrics | `GET /api/metrics/dashboard`, `/{serviceId}/history`, `/summary`, `/uptime` |
+| Alerts | `GET /api/alerts/{serviceId}`, `/active`, `PUT /api/alerts/{alertId}/resolve` |
+| Reports | `POST /api/reports/{serviceId}/generate`, `GET /api/reports/{serviceId}`, `/download/{filename}` |
 
-Full interactive documentation available via Swagger UI when the app is running.
+Full interactive documentation at `http://localhost:8080/swagger-ui.html`.
 
 ---
 
@@ -125,66 +149,30 @@ Full interactive documentation available via Swagger UI when the app is running.
 ```
 api-monitoring-platform/
 ├── src/main/java/com/raghav/monitor/
-│   ├── auth/          JWT filter, Spring Security config, login endpoint
-│   ├── service/       RegisteredService + MonitoringConfig CRUD
+│   ├── auth/          JWT filter, Security config, refresh tokens, password reset, user management
+│   ├── service/       RegisteredService + MonitoringConfig CRUD (owner-scoped)
 │   ├── engine/        Scheduler, WebClient polling, health check logic
-│   ├── metrics/       Aggregation jobs, trend queries, Redis-cached dashboard
-│   ├── alert/         Alert rules, deduplication, email integration
-│   ├── report/        CSV generation, storage abstraction
+│   ├── metrics/       Aggregation jobs, trend queries, per-user Redis-cached dashboard
+│   ├── alert/         Alert rules, deduplication, Gmail email integration
+│   ├── report/        CSV generation, R2 storage (local stub in dev)
 │   └── common/        Exception handlers, API response wrapper, request logging
 ├── src/main/resources/
-│   ├── db/migration/  Flyway SQL migrations (V1–V4)
+│   ├── db/migration/  Flyway SQL migrations (V1–V9)
 │   ├── application.yml
 │   └── logback-spring.xml
-├── src/test/          JUnit 5 + Mockito unit tests, MockMvc integration tests
+├── src/test/          41 JUnit 5 + Mockito unit tests + MockMvc integration tests
 ├── streamlit-frontend/
-│   ├── app.py
-│   ├── api_client.py
+│   ├── app.py         Login, forgot/reset password, silent token refresh
+│   ├── api_client.py  HTTP client with automatic 401 → refresh → retry
 │   ├── sidebar.py
-│   └── pages/         Dashboard, Services, Health Checks, Alerts, Reports
-├── k8s/               Raw Kubernetes manifests (namespace, secrets, postgres, redis, app)
-├── helm/api-monitor/  Helm chart wrapping k8s manifests with parameterized values
+│   └── pages/         Dashboard, Services, Health Checks, Alerts, Reports, Users, Profile
+├── k8s/               Raw Kubernetes manifests
+├── helm/api-monitor/  Helm chart with parameterized values
 ├── .github/workflows/ GitHub Actions CI/CD pipeline
-├── Dockerfile         Multi-stage build (Maven build → eclipse-temurin JRE runtime)
-├── docker-compose.yml App + PostgreSQL + Redis with health checks
+├── Dockerfile         Multi-stage build (Maven → eclipse-temurin JRE)
+├── docker-compose.yml App + PostgreSQL + Redis + Streamlit
 └── COMMANDS.md        Full command reference for all deployment options
 ```
-
----
-
-## Deployment
-
-### Docker Compose
-
-```bash
-docker compose up --build -d
-```
-
-### Kubernetes (Minikube)
-
-```bash
-minikube start
-helm install api-monitor helm/api-monitor -n api-monitor --create-namespace
-minikube service api-monitor-app -n api-monitor --url
-```
-
-### CI/CD
-
-Every push triggers the GitHub Actions pipeline:
-- **All branches** — Maven build + full test suite (with PostgreSQL and Redis service containers)
-- **Main branch** — additionally builds and pushes `raghav2305/api-monitoring-platform:latest` to Docker Hub
-
----
-
-## Key Architectural Decisions
-
-- **WebClient over RestTemplate** — non-blocking; one slow service does not delay checks on others
-- **Dynamic scheduling** — `TaskScheduler` + `ConcurrentHashMap<Long, ScheduledFuture<?>>` allows config changes to take effect at the next cycle without a restart
-- **ApplicationReadyEvent over @PostConstruct** — ensures the JPA context is fully ready before the scheduler loads configs from the DB on startup
-- **JOIN FETCH queries** — avoids `LazyInitializationException` when accessing associations outside a transaction in the scheduler thread
-- **Interface-backed AWS stubs** — `EmailService` and `ReportStorageService` are interfaces; dev uses console/local-file impls swapped via `@Profile("!prod")`, production beans drop in without changing service logic
-- **Redis error handler** — cache errors are logged and fall through to live DB queries rather than crashing the request
-- **MDC request tracing** — every log line carries `requestId` and `userId` for end-to-end traceability
 
 ---
 
@@ -194,7 +182,20 @@ Every push triggers the GitHub Actions pipeline:
 mvn test
 ```
 
-Requires PostgreSQL and Redis to be running (integration tests spin up the full Spring context).
+Requires PostgreSQL and Redis running locally (integration tests spin up the full Spring context).
+
+---
+
+## Key Architectural Decisions
+
+- **WebClient over RestTemplate** — non-blocking; one slow service does not delay checks on others
+- **Dynamic scheduling** — `TaskScheduler` + `ConcurrentHashMap` allows config changes without restart
+- **Interface-backed stubs** — `EmailService` and `ReportStorageService` are interfaces; dev uses console/local-file impls via `@Profile("!prod")`; production beans drop in without changing service logic
+- **Refresh token server-side revocation** — logout stores a revoked flag in the DB; stolen tokens cannot be used after logout
+- **Multi-tenancy via ownership** — `owner_id` FK on `registered_services`; `findOrThrow` returns 404 (not 403) for cross-user access to avoid ID disclosure
+- **Per-user dashboard cache** — `@Cacheable(key = "#root.target.currentUsername()")` prevents cache poisoning across tenants
+- **JOIN FETCH queries** — avoids N+1 and `LazyInitializationException` when loading owner associations in list endpoints
+- **MDC request tracing** — every log line carries `requestId` and `userId` for end-to-end traceability
 
 ---
 
@@ -204,8 +205,16 @@ Requires PostgreSQL and Redis to be running (integration tests spin up the full 
 - [x] Phase 2 — JWT Auth + Spring Security + roles
 - [x] Phase 3 — Health Check Engine
 - [x] Phase 4 — Metrics & Analytics + Redis
-- [x] Phase 5 — Alerting + SES stub
-- [x] Phase 6 — Reporting + S3 stub
-- [x] Phase 7 — Testing + structured logging + code quality
+- [x] Phase 5 — Alerting + email stub
+- [x] Phase 6 — Reporting + storage stub
+- [x] Phase 7 — Testing + structured logging
 - [x] Phase 8 — Streamlit frontend
-- [x] Phase 9 — Docker + Kubernetes (Minikube) + Helm + GitHub Actions CI/CD
+- [x] Phase 9 — Docker + Kubernetes + Helm + GitHub Actions CI/CD
+- [x] Phase 10 — User Management (ADMIN CRUD, soft deactivation, password change)
+- [x] Phase 11 — Gmail SMTP email (password reset flow, transactional alerts)
+- [x] Phase 12 — Refresh tokens + secure logout + silent frontend refresh
+- [x] Phase 13 — Multi-tenancy (owner-scoped services, per-user dashboard)
+- [x] Phase 14 — Cloudflare R2 storage (presigned CSV report downloads)
+- [x] Phase 15 — Frontend polish (status badges, VIEWER self-serve, pagination)
+- [ ] Phase 16 — Cloud deployment (Railway / Render)
+- [ ] Phase 17 — Observability (Grafana Cloud — logs + metrics)
