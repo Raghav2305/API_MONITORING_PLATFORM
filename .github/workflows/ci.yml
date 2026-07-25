@@ -127,9 +127,9 @@ jobs:
       - name: Deploy backend
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-        run: railway up --service api-monitor-backend --detach
+        run: railway up --service API_MONITORING_PLATFORM --detach
 
       - name: Deploy frontend
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-        run: railway up --service api-monitor-frontend --detach
+        run: railway up --service courteous-fascination --detach
