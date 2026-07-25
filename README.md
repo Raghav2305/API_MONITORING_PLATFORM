@@ -6,6 +6,17 @@ Built as a portfolio project demonstrating a broad set of backend engineering sk
 
 ---
 
+## Live Demo
+
+| Service | URL |
+|---------|-----|
+| Streamlit Dashboard | https://api-monitoring-production-1dca.up.railway.app |
+| REST API / Swagger | https://apimonitoringplatform-production.up.railway.app/swagger-ui.html |
+
+**Default credentials:** `admin` / `admin123`
+
+---
+
 ## Tech Stack
 
 | Layer | Technology |
@@ -26,7 +37,8 @@ Built as a portfolio project demonstrating a broad set of backend engineering sk
 | Frontend | Python + Streamlit + Plotly |
 | Build | Maven |
 | Containerization | Docker + Docker Compose |
-| CI/CD | GitHub Actions (build + test on PR, Docker push on merge to main) |
+| CI/CD | GitHub Actions (build + test on PR, Docker push + Railway deploy on merge to main) |
+| Deployment | Railway (managed PostgreSQL + Redis, auto-deploy from GitHub) |
 | Orchestration | Kubernetes (Minikube) + Helm |
 
 ---
@@ -216,5 +228,5 @@ Requires PostgreSQL and Redis running locally (integration tests spin up the ful
 - [x] Phase 13 — Multi-tenancy (owner-scoped services, per-user dashboard)
 - [x] Phase 14 — Cloudflare R2 storage (presigned CSV report downloads)
 - [x] Phase 15 — Frontend polish (status badges, VIEWER self-serve, pagination)
-- [ ] Phase 16 — Cloud deployment (Railway / Render)
+- [x] Phase 16 — Cloud deployment (Railway — managed PostgreSQL + Redis, auto-deploy from GitHub)
 - [ ] Phase 17 — Observability (Grafana Cloud — logs + metrics)
