@@ -85,6 +85,7 @@ public class RegisteredServiceService {
         RegisteredService entity = findOrThrow(id);
         entity.setActive(false);
         serviceRepository.save(entity);
+        healthCheckScheduler.cancel(id);
     }
 
     private RegisteredService findOrThrow(Long id) {
