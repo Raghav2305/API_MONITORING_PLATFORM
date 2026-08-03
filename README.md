@@ -17,6 +17,135 @@ Built as a portfolio project demonstrating a broad set of backend engineering sk
 
 ---
 
+## Architecture
+
+```mermaid
+%%{init: {"theme": "neutral", "flowchart": {"curve": "basis", "htmlLabels": true}} }%%
+flowchart TB
+    subgraph CLIENTS["👤 Clients"]
+        direction LR
+        Browser["Web Browser"]
+        API3["3rd-Party API Consumers"]
+    end
+
+    subgraph FRONTEND["🖥️ Frontend — Streamlit (Python)"]
+        direction LR
+        UI["Multipage App\nDashboard · Services · Health Checks\nAlerts · Reports · Users · Profile"]
+        APIClient["api_client.py\nAuto 401 → refresh → retry"]
+    end
+
+    subgraph EDGE["🚪 Edge / Security"]
+        direction LR
+        JWTFilter["JWT Auth Filter\nSpring Security 6"]
+        RBAC["Role Guard\nADMIN / VIEWER"]
+    end
+
+    subgraph BACKEND["⚙️ Spring Boot 3 Backend — Java 17"]
+        direction TB
+        subgraph MODULES["Domain Modules"]
+            direction LR
+            AuthM["auth\nlogin · refresh · reset · users"]
+            ServiceM["service\nregistry · config (owner-scoped)"]
+            EngineM["engine\nscheduler · WebClient polling"]
+            MetricsM["metrics\naggregation · uptime · dashboard"]
+            AlertM["alert\nrules · dedup · notify"]
+            ReportM["report\nCSV gen · presigned URLs"]
+        end
+        Common["common\nexceptions · API envelope · MDC request tracing"]
+    end
+
+    subgraph SCHED["⏱️ Dynamic Polling Engine"]
+        direction LR
+        TaskSched["TaskScheduler\nper-service cron, no restart"]
+        WebClient["Reactive WebClient\nnon-blocking fan-out"]
+        Targets["Monitored Services\n(customer endpoints)"]
+        TaskSched --> WebClient --> Targets
+        Targets -. UP / DEGRADED / DOWN .-> WebClient
+    end
+
+    subgraph DATA["💾 Data Layer"]
+        direction LR
+        PG[("PostgreSQL 16\nFlyway V1–V9")]
+        Redis[("Redis 7\nper-user dashboard cache")]
+    end
+
+    subgraph EXTERNAL["☁️ External Integrations"]
+        direction LR
+        Gmail["Gmail SMTP\nalerts · password reset"]
+        R2["Cloudflare R2\nS3-compatible report storage"]
+    end
+
+    subgraph CICD["🔁 CI/CD — GitHub Actions"]
+        direction LR
+        Build["Build + 41 Tests\n(PG + Redis service containers)"]
+        Image["Docker Image\nMulti-stage build"]
+        Push["Push to Docker Hub"]
+        Build --> Image --> Push
+    end
+
+    subgraph INFRA["🚀 Deployment Targets"]
+        direction LR
+        Railway["Railway (prod)\nmanaged Postgres + Redis\nauto-deploy on merge"]
+        Compose["Docker Compose\nlocal / staging"]
+        K8s["Kubernetes + Helm\napp · postgres · redis · streamlit"]
+    end
+
+    Browser --> UI
+    API3 --> JWTFilter
+    UI --> APIClient --> JWTFilter
+    JWTFilter --> RBAC --> MODULES
+    AuthM --> Common
+    ServiceM --> Common
+    EngineM --> Common
+    MetricsM --> Common
+    AlertM --> Common
+    ReportM --> Common
+
+    ServiceM -- "cron config" --> TaskSched
+    EngineM --> TaskSched
+    WebClient -- "persist results" --> PG
+    MetricsM -- "read/aggregate" --> PG
+    MetricsM -- "cache dashboard" --> Redis
+    AuthM -- "users · refresh tokens" --> PG
+    ServiceM -- "owner-scoped CRUD" --> PG
+    AlertM -- "alert_logs" --> PG
+    AlertM -- "send email" --> Gmail
+    ReportM -- "upload CSV" --> R2
+    ReportM -- "presigned URL" --> APIClient
+
+    Push -.->|auto-deploy webhook| Railway
+    Push -.-> Compose
+    Push -.-> K8s
+
+    classDef client fill:#e8eefc,stroke:#3b5bdb,stroke-width:1px,color:#1a2b6d;
+    classDef frontend fill:#e6f7f0,stroke:#12876f,stroke-width:1px,color:#0b4d3f;
+    classDef edge fill:#fdecea,stroke:#c92a2a,stroke-width:1px,color:#7d1a1a;
+    classDef backend fill:#fff3d6,stroke:#e0982a,stroke-width:1px,color:#6b4a06;
+    classDef sched fill:#f1e9fb,stroke:#7d4dc4,stroke-width:1px,color:#3d2266;
+    classDef data fill:#e3f2fd,stroke:#1565c0,stroke-width:1px,color:#0b3866;
+    classDef ext fill:#fbe9f0,stroke:#c2185b,stroke-width:1px,color:#6b0f36;
+    classDef infra fill:#eceff1,stroke:#455a64,stroke-width:1px,color:#1c2b30;
+
+    class Browser,API3 client;
+    class UI,APIClient frontend;
+    class JWTFilter,RBAC edge;
+    class AuthM,ServiceM,EngineM,MetricsM,AlertM,ReportM,Common backend;
+    class TaskSched,WebClient,Targets sched;
+    class PG,Redis data;
+    class Gmail,R2 ext;
+    class Build,Image,Push,Railway,Compose,K8s infra;
+```
+
+**How it fits together:**
+- **Clients** hit the platform either through the Streamlit dashboard or directly against the REST API (Swagger-documented).
+- **Every request** passes through the JWT filter chain before reaching a domain module — access tokens are short-lived (15 min), refresh tokens (7 days) are server-side revocable, and the frontend silently refreshes on 401 without dropping the user's session.
+- **The polling engine runs independently of request traffic** — a `TaskScheduler` re-reads each service's cron config and fans out non-blocking `WebClient` calls, so one slow or dead target never blocks checks on the others (try/catch isolation acts as a lightweight circuit breaker per check).
+- **PostgreSQL** is the system of record (owner-scoped multi-tenancy via `owner_id`, Flyway-versioned schema); **Redis** only caches computed dashboard reads, keyed per user to prevent cross-tenant leakage.
+- **Alerts and reports** are the two integration points that leave the cluster — Gmail SMTP for notifications/password reset, Cloudflare R2 for durable, presigned-URL report downloads.
+- **CI/CD** builds and tests on every push, then ships a versioned Docker image that Railway auto-deploys in production; the same image runs locally via Docker Compose or on Kubernetes/Helm for orchestration practice.
+
+---
+
 ## Tech Stack
 
 | Layer | Technology |
