@@ -23,4 +23,8 @@ COPY --from=builder /app/target/api-monitoring-platform-0.0.1-SNAPSHOT.jar app.j
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Railway's private network (*.railway.internal, e.g. redis.railway.internal) is
+# IPv6-only. The JVM prefers IPv4 by default, which makes it fail to connect to
+# internal hostnames even when the target service is healthy — preferIPv6Addresses
+# fixes DNS/connection resolution over Railway's private network.
+ENTRYPOINT ["java", "-Djava.net.preferIPv6Addresses=true", "-jar", "app.jar"]

@@ -67,6 +67,13 @@ public class HealthCheckScheduler {
         // Reload config + service fresh from DB each run — no stale JPA objects held in memory
         configRepository.findByServiceIdWithService(serviceId).ifPresentOrElse(
                 config -> {
+                    if (!config.getRegisteredService().isActive()) {
+                        // Deregistered after this run was already queued/in-flight — self-heal by
+                        // dropping the stale task instead of polling a service the user removed.
+                        log.warn("Service id {} is deregistered — cancelling stale schedule and skipping check", serviceId);
+                        cancelIfRunning(serviceId);
+                        return;
+                    }
                     try {
                         healthCheckService.check(config.getRegisteredService(), config);
                     } catch (Exception ex) { //NOSONAR — circuit breaker: one failing service must not crash the scheduler thread
