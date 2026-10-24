@@ -10,7 +10,7 @@ Built as a portfolio project demonstrating a broad set of backend engineering sk
 
 | Service | URL |
 |---------|-----|
-| Streamlit Dashboard | https://api-monitoring-production-1dca.up.railway.app |
+| Streamlit Dashboard | https://glistening-appreciation-production-2634.up.railway.app |
 | REST API / Swagger | https://apimonitoringplatform-production.up.railway.app/swagger-ui.html |
 
 **Default credentials:** `admin` / `admin123`
