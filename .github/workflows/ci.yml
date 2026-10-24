@@ -132,4 +132,4 @@ jobs:
       - name: Deploy frontend
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-        run: railway up --service courteous-fascination --detach
+        run: railway up --service glistening-appreciation --detach
