@@ -13,7 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.api.AfterEach;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -35,12 +35,14 @@ class RegisteredServiceServiceTest {
     @Mock UserRepository userRepository;
     @Mock ApplicationEventPublisher events;
 
-    @InjectMocks RegisteredServiceService registeredServiceService;
+    RegisteredServiceService registeredServiceService;
 
     private User adminUser;
 
     @BeforeEach
     void setUpSecurityContext() {
+        registeredServiceService = new RegisteredServiceService(serviceRepository,
+                new ServiceAccess(serviceRepository, userRepository), events);
         adminUser = new User();
         adminUser.setId(1L);
         adminUser.setUsername("admin");
@@ -51,6 +53,11 @@ class RegisteredServiceServiceTest {
         SecurityContextHolder.getContext().setAuthentication(auth);
 
         when(userRepository.findByUsername("admin")).thenReturn(Optional.of(adminUser));
+    }
+
+    @AfterEach
+    void clearContext() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test

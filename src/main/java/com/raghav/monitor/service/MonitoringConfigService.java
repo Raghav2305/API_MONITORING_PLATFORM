@@ -10,15 +10,13 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-
-
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class MonitoringConfigService {
 
     private final MonitoringConfigRepository configRepository;
-    private final RegisteredServiceRepository serviceRepository;
+    private final ServiceAccess access;
     private final ApplicationEventPublisher events;
 
     public MonitoringConfigResponse getByServiceId(Long serviceId) {
@@ -27,8 +25,7 @@ public class MonitoringConfigService {
 
     @Transactional
     public MonitoringConfigResponse create(Long serviceId, MonitoringConfigRequest request) {
-        RegisteredService service = serviceRepository.findById(serviceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Service", serviceId));
+        RegisteredService service = access.require(serviceId);
 
         if (configRepository.existsByRegisteredServiceId(serviceId)) {
             throw new ConflictException("Monitoring config already exists for service " + serviceId + ". Use PUT to update it.");
@@ -62,6 +59,7 @@ public class MonitoringConfigService {
     }
 
     private MonitoringConfig findOrThrow(Long serviceId) {
+        access.require(serviceId);
         return configRepository.findByRegisteredServiceId(serviceId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Monitoring config not found for service id: " + serviceId));

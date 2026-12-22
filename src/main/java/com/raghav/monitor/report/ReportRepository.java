@@ -9,5 +9,5 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
     List<Report> findAllByServiceIdOrderByGeneratedAtDesc(Long serviceId);
 
-    Optional<Report> findByFilename(String filename);
+    Optional<Report> findFirstByFilenameOrderByIdDesc(String filename);
 }

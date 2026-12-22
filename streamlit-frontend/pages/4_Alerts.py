@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import api_client as api
 from sidebar import show_sidebar
+from service_labels import service_options
 
 st.set_page_config(page_title="Alerts", layout="wide")
 show_sidebar()
@@ -15,7 +16,7 @@ if not services:
     st.info("No services registered yet.")
     st.stop()
 
-service_map = {s["id"]: s["name"] for s in services}
+service_map = service_options(services)
 selected_id = st.selectbox(
     "Select Service",
     options=list(service_map.keys()),

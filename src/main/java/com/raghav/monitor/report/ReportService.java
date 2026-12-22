@@ -6,7 +6,7 @@ import com.raghav.monitor.engine.HealthCheckResultRepository;
 import com.raghav.monitor.engine.HealthCheckStatus;
 import com.raghav.monitor.report.dto.ReportResponse;
 import com.raghav.monitor.service.RegisteredService;
-import com.raghav.monitor.service.RegisteredServiceRepository;
+import com.raghav.monitor.service.ServiceAccess;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,15 +24,14 @@ public class ReportService {
     private static final DateTimeFormatter FILENAME_FMT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
     private static final DateTimeFormatter CSV_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private final RegisteredServiceRepository serviceRepository;
+    private final ServiceAccess access;
     private final HealthCheckResultRepository resultRepository;
     private final ReportRepository reportRepository;
     private final ReportStorageService storageService;
 
     @Transactional
     public ReportResponse generate(Long serviceId, LocalDateTime from, LocalDateTime to) {
-        RegisteredService service = serviceRepository.findById(serviceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Service", serviceId));
+        RegisteredService service = access.require(serviceId);
 
         List<HealthCheckResult> results = resultRepository
                 .findAllByServiceIdAndCheckedAtBetweenOrderByCheckedAtDesc(serviceId, from, to);
@@ -58,13 +57,19 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public List<ReportResponse> listByService(Long serviceId) {
-        if (!serviceRepository.existsById(serviceId)) {
-            throw new ResourceNotFoundException("Service", serviceId);
-        }
+        access.require(serviceId);
         return reportRepository.findAllByServiceIdOrderByGeneratedAtDesc(serviceId)
                 .stream()
                 .map(r -> ReportResponse.from(r, storageService.getDownloadUrl(r.getFilename())))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Report requireDownload(String filename) {
+        // Do not disclose the backing service ID or sign a URL for a foreign report.
+        return reportRepository.findFirstByFilenameOrderByIdDesc(filename)
+                .filter(report -> access.findVisible(report.getService().getId()).isPresent())
+                .orElseThrow(() -> new ResourceNotFoundException("Report not found: " + filename));
     }
 
     private byte[] buildCsv(RegisteredService service, List<HealthCheckResult> results,

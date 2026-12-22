@@ -1,7 +1,6 @@
 package com.raghav.monitor.report;
 
 import com.raghav.monitor.common.ApiResponse;
-import com.raghav.monitor.common.ResourceNotFoundException;
 import com.raghav.monitor.report.dto.ReportResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,7 +27,6 @@ import java.util.List;
 public class ReportController {
 
     private final ReportService reportService;
-    private final ReportRepository reportRepository;
     private final ReportStorageService storageService;
 
     @PostMapping("/{serviceId}/generate")
@@ -57,8 +55,7 @@ public class ReportController {
     @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
     @Operation(summary = "Download a generated report — redirects to presigned URL in prod, serves file directly in dev")
     public ResponseEntity<?> download(@PathVariable String filename) {
-        Report report = reportRepository.findByFilename(filename)
-                .orElseThrow(() -> new ResourceNotFoundException("Report not found: " + filename));
+        Report report = reportService.requireDownload(filename);
 
         String downloadUrl = storageService.getDownloadUrl(filename);
 

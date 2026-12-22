@@ -55,6 +55,10 @@ jobs:
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
           restore-keys: ${{ runner.os }}-maven-
 
+      - name: Test service labels across accounts
+        working-directory: streamlit-frontend
+        run: python3 -m unittest discover -s tests
+
       - name: Build and run tests
         env:
           SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/api_monitor

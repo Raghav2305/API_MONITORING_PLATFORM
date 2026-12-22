@@ -25,7 +25,7 @@ public class ServiceController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
-    @Operation(summary = "List all registered services")
+    @Operation(summary = "List services visible to the current account")
     public ResponseEntity<ApiResponse<List<ServiceResponse>>> listAll() {
         return ResponseEntity.ok(ApiResponse.ok(serviceService.listAll()));
     }
