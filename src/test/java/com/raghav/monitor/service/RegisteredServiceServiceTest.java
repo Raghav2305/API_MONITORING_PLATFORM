@@ -5,7 +5,8 @@ import com.raghav.monitor.auth.User;
 import com.raghav.monitor.auth.UserRepository;
 import com.raghav.monitor.common.ConflictException;
 import com.raghav.monitor.common.ResourceNotFoundException;
-import com.raghav.monitor.engine.HealthCheckScheduler;
+import com.raghav.monitor.engine.ScheduleChanged;
+import org.springframework.context.ApplicationEventPublisher;
 import com.raghav.monitor.service.dto.RegisterServiceRequest;
 import com.raghav.monitor.service.dto.ServiceResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +33,7 @@ class RegisteredServiceServiceTest {
 
     @Mock RegisteredServiceRepository serviceRepository;
     @Mock UserRepository userRepository;
-    @Mock HealthCheckScheduler healthCheckScheduler;
+    @Mock ApplicationEventPublisher events;
 
     @InjectMocks RegisteredServiceService registeredServiceService;
 
@@ -67,7 +68,7 @@ class RegisteredServiceServiceTest {
 
         assertThat(response.name()).isEqualTo("my-service");
         verify(serviceRepository).save(any());
-        verifyNoInteractions(healthCheckScheduler);
+        verifyNoInteractions(events);
     }
 
     @Test
@@ -116,5 +117,6 @@ class RegisteredServiceServiceTest {
         ArgumentCaptor<RegisteredService> captor = ArgumentCaptor.forClass(RegisteredService.class);
         verify(serviceRepository).save(captor.capture());
         assertThat(captor.getValue().isActive()).isFalse();
+        verify(events).publishEvent(new ScheduleChanged(1L));
     }
 }

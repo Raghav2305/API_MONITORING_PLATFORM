@@ -9,11 +9,12 @@ import com.raghav.monitor.service.RegisteredService;
 import com.raghav.monitor.service.RegisteredServiceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,8 +33,8 @@ public class AlertEvaluationService {
     private final EmailService emailService;
 
     @Async
-    @EventListener
-    @Transactional
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onHealthCheck(HealthCheckEvent event) {
         Long serviceId = event.getServiceId();
         HealthCheckStatus status = event.getStatus();

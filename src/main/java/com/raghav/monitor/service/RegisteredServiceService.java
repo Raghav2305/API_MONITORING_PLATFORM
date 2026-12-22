@@ -5,9 +5,10 @@ import com.raghav.monitor.auth.User;
 import com.raghav.monitor.auth.UserRepository;
 import com.raghav.monitor.common.ConflictException;
 import com.raghav.monitor.common.ResourceNotFoundException;
-import com.raghav.monitor.engine.HealthCheckScheduler;
+import com.raghav.monitor.engine.ScheduleChanged;
 import com.raghav.monitor.service.dto.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -22,7 +23,7 @@ public class RegisteredServiceService {
 
     private final RegisteredServiceRepository serviceRepository;
     private final UserRepository userRepository;
-    private final HealthCheckScheduler healthCheckScheduler;
+    private final ApplicationEventPublisher events;
 
     public List<ServiceResponse> listAll() {
         User caller = currentUser();
@@ -62,7 +63,7 @@ public class RegisteredServiceService {
             MonitoringConfig config = buildConfig(request.monitoringConfig(), saved);
             saved.setMonitoringConfig(config);
             saved = serviceRepository.save(saved);
-            healthCheckScheduler.schedule(saved.getMonitoringConfig());
+            events.publishEvent(new ScheduleChanged(saved.getId()));
         }
 
         return ServiceResponse.from(saved);
@@ -77,7 +78,11 @@ public class RegisteredServiceService {
         if (request.ownerEmail() != null) entity.setOwnerEmail(request.ownerEmail());
         if (request.active() != null) entity.setActive(request.active());
 
-        return ServiceResponse.from(serviceRepository.save(entity));
+        RegisteredService saved = serviceRepository.save(entity);
+        if (request.active() != null || request.baseUrl() != null) {
+            events.publishEvent(new ScheduleChanged(id));
+        }
+        return ServiceResponse.from(saved);
     }
 
     @Transactional
@@ -85,7 +90,7 @@ public class RegisteredServiceService {
         RegisteredService entity = findOrThrow(id);
         entity.setActive(false);
         serviceRepository.save(entity);
-        healthCheckScheduler.cancel(id);
+        events.publishEvent(new ScheduleChanged(id));
     }
 
     private RegisteredService findOrThrow(Long id) {
