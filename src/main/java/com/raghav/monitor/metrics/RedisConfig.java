@@ -1,8 +1,8 @@
 package com.raghav.monitor.metrics;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.raghav.monitor.metrics.dto.DashboardEntryResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.annotation.CachingConfigurer;
@@ -12,10 +12,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 @Configuration
@@ -24,27 +25,19 @@ public class RedisConfig implements CachingConfigurer {
 
     @Bean
     RedisCacheManager cacheManager(RedisConnectionFactory factory) {
-        // ObjectMapper must have default typing enabled so the type info
-        // is embedded in JSON — otherwise deserialization fails on read-back.
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.activateDefaultTyping(
-                LaissezFaireSubTypeValidator.instance,
-                ObjectMapper.DefaultTyping.NON_FINAL
-        );
-
-        var serializer = new GenericJackson2JsonRedisSerializer(mapper);
-        var serializationPair = RedisSerializationContext.SerializationPair.fromSerializer(serializer);
-
-        RedisCacheConfiguration defaults = RedisCacheConfiguration.defaultCacheConfig()
-                .serializeValuesWith(serializationPair)
+        ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+        var dashboardType = mapper.getTypeFactory()
+                .constructCollectionType(List.class, DashboardEntryResponse.class);
+        var serializer = new Jackson2JsonRedisSerializer<List<DashboardEntryResponse>>(mapper, dashboardType);
+        // Separate role/ID keys from legacy keys containing arbitrary usernames.
+        RedisCacheConfiguration dashboard = RedisCacheConfiguration.defaultCacheConfig()
+                .prefixCacheNameWith("v2:")
+                .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(serializer))
+                .entryTtl(Duration.ofSeconds(60))
                 .disableCachingNullValues();
 
         return RedisCacheManager.builder(factory)
-                .cacheDefaults(defaults)
-                .withInitialCacheConfigurations(Map.of(
-                        "dashboard", defaults.entryTtl(Duration.ofSeconds(60))
-                ))
+                .withInitialCacheConfigurations(Map.of("dashboard", dashboard))
                 .build();
     }
 

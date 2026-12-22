@@ -3,6 +3,7 @@ package com.raghav.monitor.alert;
 import com.raghav.monitor.alert.dto.AlertLogResponse;
 import com.raghav.monitor.common.ApiResponse;
 import com.raghav.monitor.common.ResourceNotFoundException;
+import com.raghav.monitor.service.ServiceAccess;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,7 @@ import java.util.List;
 @Tag(name = "Alerts", description = "Alert history and resolution")
 public class AlertController {
 
+    private final ServiceAccess access;
     private final AlertLogRepository alertLogRepository;
 
     @GetMapping("/{serviceId}")
@@ -28,6 +30,7 @@ public class AlertController {
             @PathVariable Long serviceId,
             @RequestParam(required = false) Boolean resolved) {
 
+        access.require(serviceId);
         List<AlertLog> alerts = resolved != null
                 ? alertLogRepository.findAllByServiceIdAndResolvedOrderByTriggeredAtDesc(serviceId, resolved)
                 : alertLogRepository.findAllByServiceIdOrderByTriggeredAtDesc(serviceId);
@@ -39,6 +42,7 @@ public class AlertController {
     @PreAuthorize("hasAnyRole('ADMIN', 'VIEWER')")
     @Operation(summary = "Active (unresolved) alerts for a service")
     public ResponseEntity<ApiResponse<List<AlertLogResponse>>> getActiveAlerts(@PathVariable Long serviceId) {
+        access.require(serviceId);
         List<AlertLogResponse> alerts = alertLogRepository
                 .findAllByServiceIdAndResolvedOrderByTriggeredAtDesc(serviceId, false)
                 .stream()

@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.express as px
 import api_client as api
 from sidebar import show_sidebar
+from service_labels import dashboard_label
 
 st.set_page_config(page_title="Dashboard", layout="wide")
 show_sidebar()
@@ -69,7 +70,7 @@ st.divider()
 
 st.subheader("Uptime % per Service (last 24h)")
 
-chart_data = [{"Name": s.get("serviceName"), "Uptime %": round(s.get("uptimePct", 0), 2)} for s in services]
+chart_data = [{"Name": dashboard_label(s), "Uptime %": round(s.get("uptimePct", 0), 2)} for s in services]
 fig = px.bar(
     pd.DataFrame(chart_data),
     x="Name",

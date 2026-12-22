@@ -63,6 +63,9 @@ public class AuthController {
         RefreshToken refreshToken = refreshTokenService.validate(request.refreshToken());
         User user = refreshToken.getUser();
         UserDetails userDetails = userDetailsService.loadUserByUsername(user.getUsername());
+        if (!userDetails.isEnabled()) {
+            return ResponseEntity.status(401).body(ApiResponse.error("Account is deactivated"));
+        }
         String accessToken = jwtTokenProvider.generateToken(userDetails);
         String role = userDetails.getAuthorities().iterator().next().getAuthority().replace("ROLE_", "");
 

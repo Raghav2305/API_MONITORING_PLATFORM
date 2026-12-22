@@ -73,7 +73,7 @@ Built as a portfolio project demonstrating a broad set of backend engineering sk
 - **User Management** — ADMIN can create/deactivate users; users change their own password; soft deactivation blocks login at the Spring Security level
 - **JWT Lifecycle** — 15-minute access tokens + 7-day refresh tokens; silent frontend refresh on expiry; server-side revocation on logout
 - **Password Reset** — forgot-password flow generates a single-use UUID token (1-hour TTL) sent via Gmail; reset invalidates the token immediately
-- **Multi-tenancy** — every service is owned by the user who registered it; VIEWERs see and manage only their own services; ADMIN sees all; dashboard scoped per user with per-username Redis cache key
+- **Multi-tenancy** — viewers manage their own services and admins can access all services. Dashboard cache entries are scoped by account ID and role.
 - **Role-based Access** — ADMIN manages users, sees all data; VIEWER manages their own services, generates their own reports
 
 ---
@@ -172,6 +172,23 @@ Full interactive documentation at `http://localhost:8080/swagger-ui.html`.
 
 ---
 
+## Tenant isolation
+
+Each user account is a tenant. Registration assigns ownership from the authenticated account. Names and contact email addresses can be shared across accounts. Neither field grants access. Only admins can access legacy services without an owner.
+
+| Operation | VIEWER | ADMIN |
+|---|---|---|
+| List, read, update or deregister services | Own services | All services |
+| Read configuration, checks, metrics and alerts | Own services | All services |
+| Generate, list or download reports | Own services | All services |
+| Include a monitoring configuration at registration | Yes | Yes |
+| Create, edit or delete configuration through the config API | No | Yes |
+| Manually resolve alerts, trigger aggregation or manage users | No | Yes |
+
+Unauthenticated requests receive HTTP 401. Admin-only operations return 403 for viewers. For operations available to viewers, another account's service or report returns the same 404 as a missing resource. These rules also cover inactive services and retained history. Deactivated accounts cannot use existing access or refresh tokens while disabled.
+
+The backend authorizes report access before reading a local file or issuing a Cloudflare R2 link. An issued R2 link grants access to anyone holding it for up to one hour. Keep these links private.
+
 ## Polling lifecycle
 
 A service needs both `active=true` and a monitoring configuration to poll. Use a six-field Spring cron expression in the backend's default time zone. For example, `0 */5 * * * *` runs every five minutes and `*/5 * * * * *` runs every five seconds. Invalid expressions and schedules with no future execution return HTTP 400.
@@ -228,7 +245,9 @@ api-monitoring-platform/
 mvn test
 ```
 
-Requires PostgreSQL and Redis running locally (integration tests spin up the full Spring context).
+Use a dedicated PostgreSQL test database and Redis instance. Integration tests start the full Spring context, including scheduled jobs. `TenantIsolationIntegrationTest` exercises the API with signed tokens for two viewers and an admin, real database queries and Redis cache reads. It mocks report storage and checks both file and redirect responses.
+
+Run the service label tests from `streamlit-frontend` with `python3 -m unittest discover -s tests`.
 
 ---
 
@@ -238,8 +257,8 @@ Requires PostgreSQL and Redis running locally (integration tests spin up the ful
 - **Dynamic scheduling** — committed changes invalidate the previous task and reload the service from PostgreSQL. Rolled-back changes leave the existing task in place.
 - **Interface-backed stubs** — `EmailService` and `ReportStorageService` are interfaces; dev uses console/local-file impls via `@Profile("!prod")`; production beans drop in without changing service logic
 - **Refresh token server-side revocation** — logout stores a revoked flag in the DB; stolen tokens cannot be used after logout
-- **Multi-tenancy via ownership** — `owner_id` FK on `registered_services`; `findOrThrow` returns 404 (not 403) for cross-user access to avoid ID disclosure
-- **Per-user dashboard cache** — `@Cacheable(key = "#root.target.currentUsername()")` prevents cache poisoning across tenants
+- **Multi-tenancy via ownership** — `ServiceAccess` applies the ownership policy to user requests. Polling and aggregation remain system-wide background jobs.
+- **Per-user dashboard cache** — `ServiceAccess.dashboardKey()` separates viewer and administrator data, including after role changes.
 - **JOIN FETCH queries** — avoids N+1 and `LazyInitializationException` when loading owner associations in list endpoints
 - **MDC request tracing** — every log line carries `requestId` and `userId` for end-to-end traceability
 

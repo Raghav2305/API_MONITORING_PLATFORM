@@ -2,11 +2,10 @@ import streamlit as st
 import pandas as pd
 import api_client as api
 from sidebar import show_sidebar
+from service_labels import service_options
 
 st.set_page_config(page_title="Services", layout="wide")
 show_sidebar()
-
-is_admin = st.session_state.get("role") == "ADMIN"
 
 st.title("Registered Services")
 
@@ -89,11 +88,10 @@ st.divider()
 # ── Deregister service ────────────────────────────────────────────────────────
 
 st.subheader("Deregister Service")
-service_ids = [s.get("id") for s in services] if services else []
-if service_ids:
-    selected_id = st.selectbox("Select service to deregister", service_ids,
-                               format_func=lambda i: next(
-                                   (s["name"] for s in services if s["id"] == i), str(i)))
+service_map = service_options(services)
+if service_map:
+    selected_id = st.selectbox("Select service to deregister", list(service_map),
+                               format_func=service_map.get)
     if st.button("Deregister", type="primary"):
         r = api.deregister_service(selected_id)
         if r.status_code == 200:

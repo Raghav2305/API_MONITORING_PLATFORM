@@ -20,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -47,7 +48,7 @@ class PollingLifecycleIntegrationTest {
     @BeforeEach
     void setup() throws IOException {
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken("admin", null));
+                UsernamePasswordAuthenticationToken.authenticated("admin", null, List.of()));
         target = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         target.createContext("/", exchange -> {
             requests.incrementAndGet();
