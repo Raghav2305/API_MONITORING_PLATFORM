@@ -26,7 +26,7 @@ Built as a portfolio project demonstrating a broad set of backend engineering sk
 **How it fits together:**
 - **Clients** hit the platform either through the Streamlit dashboard or directly against the REST API (Swagger-documented).
 - **Every request** passes through the JWT filter chain before reaching a domain module — access tokens are short-lived (15 min), refresh tokens (7 days) are server-side revocable, and the frontend silently refreshes on 401 without dropping the user's session.
-- **The polling engine runs independently of request traffic** — a `TaskScheduler` re-reads each service's cron config and fans out non-blocking `WebClient` calls, so one slow or dead target never blocks checks on the others (try/catch isolation acts as a lightweight circuit breaker per check).
+- **Polling** runs on ten dedicated worker threads. Each worker waits for a WebClient GET with a per-service timeout. Maintenance jobs and schedule changes use a separate pool.
 - **PostgreSQL** is the system of record (owner-scoped multi-tenancy via `owner_id`, Flyway-versioned schema); **Redis** only caches computed dashboard reads, keyed per user to prevent cross-tenant leakage.
 - **Alerts and reports** are the two integration points that leave the cluster — Gmail SMTP for notifications/password reset, Cloudflare R2 for durable, presigned-URL report downloads.
 - **CI/CD** builds and tests on every push, then ships a versioned Docker image that Railway auto-deploys in production; the same image runs locally via Docker Compose or on Kubernetes/Helm for orchestration practice.
@@ -43,13 +43,13 @@ Built as a portfolio project demonstrating a broad set of backend engineering sk
 | Security | Spring Security 6 + JWT (jjwt 0.12.6) — access + refresh tokens |
 | ORM | Spring Data JPA + Hibernate 6 |
 | Database | PostgreSQL (Flyway migrations V1–V9) |
-| HTTP Client | Spring WebClient (non-blocking, reactive) |
+| HTTP Client | Spring WebClient with per-request timeout and cancellation |
 | Scheduling | Spring Scheduler + TaskScheduler (dynamic per-service cron) |
 | Caching | Redis (`@Cacheable` on dashboard, per-user cache key) |
 | Email | Gmail SMTP via `spring-boot-starter-mail` (console logger in dev) |
 | Storage | Cloudflare R2 via AWS S3 SDK (local file stub in dev) |
 | Logging | Logback + logstash-logback-encoder (colored console dev / JSON prod) + MDC tracing |
-| Testing | JUnit 5 + Mockito + Spring MockMvc (41 tests) |
+| Testing | JUnit 5 + Mockito + Spring MockMvc, Awaitility |
 | Frontend | Python + Streamlit + Plotly |
 | Build | Maven |
 | Containerization | Docker + Docker Compose |
@@ -63,7 +63,7 @@ Built as a portfolio project demonstrating a broad set of backend engineering sk
 
 ### Core Platform
 - **Service Registry** — register, update, and deregister monitored services with full CRUD
-- **Health Check Engine** — non-blocking WebClient polling on per-service cron schedules; dynamic rescheduling without restart
+- **Health Check Engine** — configurable cron schedules, pause and resume, automatic schedule repair
 - **Status Classification** — UP / DEGRADED / DOWN based on HTTP status code and response time thresholds
 - **Metrics & Analytics** — hourly and daily aggregation jobs, 30-day data retention, live uptime calculation
 - **Alerting** — three alert rules (DOWN, 3 consecutive slow checks, 24h uptime below threshold), deduplication, auto-resolution, email notifications via Gmail SMTP
@@ -172,6 +172,24 @@ Full interactive documentation at `http://localhost:8080/swagger-ui.html`.
 
 ---
 
+## Polling lifecycle
+
+A service needs both `active=true` and a monitoring configuration to poll. Use a six-field Spring cron expression in the backend's default time zone. For example, `0 */5 * * * *` runs every five minutes and `*/5 * * * * *` runs every five seconds. Invalid expressions and schedules with no future execution return HTTP 400.
+
+| Action | Behavior |
+|---|---|
+| Pause with `PUT /api/services/{id}` and `{"active":false}` | Stops polling and preserves the configuration and history. |
+| Resume with `PUT /api/services/{id}` and `{"active":true}` | Schedules the next matching time if a configuration exists. |
+| Deregister with `DELETE /api/services/{id}` | Soft-deletes the service using the same inactive flag as pause. |
+| Delete `/api/services/{id}/config` | Stops polling until a new configuration is created for an active service. |
+| Change the URL or monitoring configuration | Cancels the old task and reloads the committed settings. Editing an inactive service keeps it stopped. |
+
+A check already sent to a target may still appear in its access log. Stopping the task cancels the client wait and discards superseded results. Existing check history remains visible. A slow check skips missed ticks, so the service never builds up a backlog.
+
+Run **one polling backend replica per database**. Each process maintains its own schedules and multiple replicas can issue duplicate requests. At startup and every minute, the backend compares the local schedules with active configurations in PostgreSQL. It logs and skips malformed stored schedules so healthy services can continue polling.
+
+---
+
 ## Project Structure
 
 ```
@@ -216,8 +234,8 @@ Requires PostgreSQL and Redis running locally (integration tests spin up the ful
 
 ## Key Architectural Decisions
 
-- **WebClient over RestTemplate** — non-blocking; one slow service does not delay checks on others
-- **Dynamic scheduling** — `TaskScheduler` + `ConcurrentHashMap` allows config changes without restart
+- **Polling isolation** — database transactions never span the HTTP request. A short transaction checks the active service and configuration again before saving a result. Alert evaluation runs after commit.
+- **Dynamic scheduling** — committed changes invalidate the previous task and reload the service from PostgreSQL. Rolled-back changes leave the existing task in place.
 - **Interface-backed stubs** — `EmailService` and `ReportStorageService` are interfaces; dev uses console/local-file impls via `@Profile("!prod")`; production beans drop in without changing service logic
 - **Refresh token server-side revocation** — logout stores a revoked flag in the DB; stolen tokens cannot be used after logout
 - **Multi-tenancy via ownership** — `owner_id` FK on `registered_services`; `findOrThrow` returns 404 (not 403) for cross-user access to avoid ID disclosure

@@ -4,16 +4,15 @@ import com.raghav.monitor.service.MonitoringConfig;
 import com.raghav.monitor.service.RegisteredService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
-import java.time.Instant;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 @Slf4j
 @Service
@@ -21,12 +20,12 @@ import java.time.Instant;
 public class HealthCheckService {
 
     private final WebClient webClient;
-    private final HealthCheckResultRepository resultRepository;
-    private final ApplicationEventPublisher eventPublisher;
+    private final HealthCheckWriter writer;
 
-    @Transactional
-    public HealthCheckResult check(RegisteredService service, MonitoringConfig config) {
-        long start = Instant.now().toEpochMilli();
+    // Never hold a database connection while waiting for a remote endpoint.
+    public void check(MonitoringConfig config, Mono<Void> stop, BooleanSupplier current) {
+        RegisteredService service = config.getRegisteredService();
+        long start = System.nanoTime();
         Integer httpCode = null;
         HealthCheckStatus status;
         long responseTimeMs;
@@ -36,29 +35,28 @@ public class HealthCheckService {
                     .uri(service.getBaseUrl())
                     .exchangeToMono(r -> Mono.just(ResponseEntity.status(r.statusCode()).<Void>build()))
                     .timeout(Duration.ofMillis(config.getTimeoutMs()))
+                    .takeUntilOther(stop)
                     .block();
+            if (response == null) return; // cancelled by a lifecycle change
 
-            responseTimeMs = Instant.now().toEpochMilli() - start;
-            httpCode = response != null ? response.getStatusCode().value() : null;
+            responseTimeMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+            httpCode = response.getStatusCode().value();
             status = classify(httpCode, responseTimeMs, config);
 
         } catch (WebClientRequestException ex) {
             // connection refused, DNS failure, network error
-            responseTimeMs = Instant.now().toEpochMilli() - start;
+            responseTimeMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
             status = HealthCheckStatus.DOWN;
             log.warn("Health check failed for '{}': {}", service.getName(), ex.getMessage());
         } catch (Exception ex) { //NOSONAR — intentional: reactor wraps TimeoutException unpredictably; must catch broadly to mark service DOWN
-            responseTimeMs = Instant.now().toEpochMilli() - start;
+            responseTimeMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
             status = HealthCheckStatus.DOWN;
             log.warn("Health check timed out or errored for '{}': {}", service.getName(), ex.getMessage());
         }
 
-        HealthCheckResult saved = resultRepository.save(buildResult(service, status, httpCode, responseTimeMs));
-
-        eventPublisher.publishEvent(new HealthCheckEvent(this, service.getId(), status, config.getAlertEmail()));
-
-        log.debug("Health check [{}] → {} ({}ms, HTTP {})", service.getName(), status, responseTimeMs, httpCode);
-        return saved;
+        if (current.getAsBoolean()) {
+            writer.record(config, buildResult(service, status, httpCode, responseTimeMs), current);
+        }
     }
 
     private HealthCheckStatus classify(Integer httpCode, long responseTimeMs, MonitoringConfig config) {

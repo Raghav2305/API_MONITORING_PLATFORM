@@ -18,12 +18,21 @@ public class EngineConfig {
 
     @Bean
     TaskScheduler taskScheduler() {
+        // Keep lifecycle changes and maintenance jobs independent of slow HTTP calls.
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(2);
+        scheduler.setThreadNamePrefix("maintenance-");
+        return scheduler;
+    }
+
+    @Bean
+    TaskScheduler pollingScheduler() {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
         // pool size = max concurrent health checks running simultaneously
         scheduler.setPoolSize(10);
         scheduler.setThreadNamePrefix("health-check-");
         scheduler.setWaitForTasksToCompleteOnShutdown(false);
-        scheduler.initialize();
+        scheduler.setRemoveOnCancelPolicy(true);
         return scheduler;
     }
 }

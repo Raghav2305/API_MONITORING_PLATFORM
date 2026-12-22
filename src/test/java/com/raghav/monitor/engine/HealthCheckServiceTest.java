@@ -1,16 +1,21 @@
 package com.raghav.monitor.engine;
 
 import com.raghav.monitor.service.MonitoringConfig;
+import com.raghav.monitor.service.MonitoringConfigRepository;
 import com.raghav.monitor.service.RegisteredService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -23,19 +28,25 @@ class HealthCheckServiceTest {
     @Mock HealthCheckResultRepository resultRepository;
     @Mock ApplicationEventPublisher eventPublisher;
 
-    @InjectMocks HealthCheckService healthCheckService;
+    @Mock MonitoringConfigRepository configs;
+    HealthCheckService healthCheckService;
+    HealthCheckWriter writer;
 
     RegisteredService service;
     MonitoringConfig config;
 
     @BeforeEach
     void setUp() {
+        writer = new HealthCheckWriter(configs, resultRepository, eventPublisher);
+        healthCheckService = new HealthCheckService(webClient, writer);
         service = new RegisteredService();
         service.setId(1L);
         service.setName("test-service");
         service.setBaseUrl("http://example.com");
 
         config = new MonitoringConfig();
+        config.setRegisteredService(service);
+        config.setCronExpr("* * * * * *");
         config.setTimeoutMs(5000);
         config.setExpectedStatusCode(200);
         config.setAlertEmail("alert@test.com");
@@ -70,7 +81,8 @@ class HealthCheckServiceTest {
         saved.setStatus(HealthCheckStatus.DOWN);
         when(resultRepository.save(any())).thenReturn(saved);
 
-        healthCheckService.check(service, config);
+        when(configs.lockActiveForResult(1L)).thenReturn(Optional.of(config));
+        healthCheckService.check(config, Mono.never(), () -> true);
 
         ArgumentCaptor<HealthCheckEvent> captor = ArgumentCaptor.forClass(HealthCheckEvent.class);
         verify(eventPublisher).publishEvent(captor.capture());
@@ -79,13 +91,30 @@ class HealthCheckServiceTest {
     }
 
     @Test
-    void check_alwaysPublishesEvent_regardlessOfStatus() {
-        when(webClient.get()).thenThrow(new RuntimeException("connection refused"));
-        when(resultRepository.save(any())).thenReturn(new HealthCheckResult());
+    void successfulCheckPublishesUp() {
+        WebClient client = WebClient.builder().exchangeFunction(req ->
+                Mono.just(ClientResponse.create(HttpStatus.OK).build())).build();
+        when(configs.lockActiveForResult(1L)).thenReturn(Optional.of(config));
+        new HealthCheckService(client, writer).check(config, Mono.never(), () -> true);
+        verify(eventPublisher).publishEvent(argThat((HealthCheckEvent event) ->
+                event.getStatus() == HealthCheckStatus.UP));
+    }
 
-        healthCheckService.check(service, config);
+    @Test
+    void noResultOrAlertWhenServiceStoppedBeforeWrite() {
+        when(webClient.get()).thenThrow(new RuntimeException("timeout"));
+        when(configs.lockActiveForResult(1L)).thenReturn(Optional.empty());
+        healthCheckService.check(config, Mono.never(), () -> true);
+        verifyNoInteractions(resultRepository, eventPublisher);
+    }
 
-        verify(eventPublisher, times(1)).publishEvent(any(HealthCheckEvent.class));
+    @Test
+    void supersededTaskCannotWriteAfterReactivation() {
+        when(configs.lockActiveForResult(1L)).thenReturn(Optional.of(config));
+        HealthCheckResult result = new HealthCheckResult();
+        result.setService(service);
+        writer.record(config, result, () -> false);
+        verifyNoInteractions(resultRepository, eventPublisher);
     }
 
     private HealthCheckStatus classify(Integer httpCode, long responseTimeMs) {
